@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { distance } from '../lib/vec.js';
 
 // 검지 끝으로 누르는 가상 버튼. 맨손에는 버튼이 없어서 장면에 버튼을 두고 검지 끝이 가까이 오면 누른 것으로 본다.
-// 누르면 이 엔티티에서 button-press 이벤트를 한 번 보낸다. 눌렀을 때 할 일은 받는 쪽이 정한다(지금은 tool-log의 저장).
+// 누르면 이 엔티티에서 button-press 이벤트를 한 번 보낸다. 눌렀을 때 할 일은 받는 쪽이 정한다(지금은 drag-log의 저장).
 // 핀치가 1.5 cm에서 붙고 2 cm에서 떨어지는 것처럼 누름과 뗌의 거리를 다르게 둔다.
 // 검지 끝 위치는 hand-tracking-controls가 핀치 판정에 쓰려고 매 프레임 채우는 indexTipPosition을 읽는다.
 // A-Frame 1.8.0 소스에서 확인한 내부 값이라 버전을 바꾸면 다시 확인한다. 양손이 #rig 안에 있어 장면 좌표와 같다.

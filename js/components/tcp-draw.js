@@ -2,8 +2,8 @@ import AFRAME from 'aframe';
 import * as THREE from 'three';
 import { distance } from '../lib/vec.js';
 
-// 로봇 공구 끝을 잡고 끄는 동안 공구 끝이 지나간 자리에 3D 선을 그린다.
-// 공구 끝 위치는 robot-mvp가 보내는 tool-grab, tool-move, tool-release 이벤트로 받는다.
+// 로봇 말단을 잡고 끄는 동안 말단이 지나간 자리에 3D 선을 그린다.
+// 말단 위치는 robot-mvp가 보내는 drag-start, drag-move, drag-end 이벤트로 받는다.
 // 선의 점 칸은 처음에 넉넉히 만들어 두고 그릴 점 수만 늘린다(three.js 매뉴얼 How to update things).
 // 엔티티를 장면 원점에 두므로 선의 좌표는 장면 좌표와 같다.
 // WebGL 선은 굵기가 1픽셀로 고정이라 Quest에서 가늘면 나중에 굵은 선으로 바꾼다.
@@ -11,10 +11,10 @@ import { distance } from '../lib/vec.js';
 const MAX_POINTS = 2000;          // 선 하나에 담을 수 있는 최대 점 수
 const MIN_POINT_SPACING = 0.001;  // 선의 점 간격(m). 마지막 점에서 이만큼 움직였을 때만 점을 더한다. 로봇이 움직이는 정밀도와는 상관없다
 
-AFRAME.registerComponent('tool-draw', {
+AFRAME.registerComponent('tcp-draw', {
   schema: {
     color: { default: '#E0218A' }, // 선 색. 검은 로봇, 회색 바닥, 밝은 책상과 구분되는 자홍색
-    robot: { type: 'selector' },   // 공구 끝 이벤트를 보내는 로봇 엔티티(robot-mvp가 붙은 것)
+    robot: { type: 'selector' },   // 말단 이벤트를 보내는 로봇 엔티티(robot-mvp가 붙은 것)
     button: { type: 'selector' },  // 누르면 선을 모두 지우는 가상 버튼 엔티티(press-button이 붙은 것)
   },
 
@@ -24,14 +24,14 @@ AFRAME.registerComponent('tool-draw', {
     this.lineCount = 0;  // 지금까지 만든 선 수. 선마다 이름을 line0, line1로 붙인다
 
     // 로봇이 보내는 이벤트를 아래 세 함수로 넘긴다
-    this.onGrab = (evt) => this.toolGrab(evt);
-    this.onMove = (evt) => this.toolMove(evt);
-    this.onRelease = (evt) => this.toolRelease(evt);
+    this.onDragStart = (evt) => this.dragStart(evt);
+    this.onDragMove = (evt) => this.dragMove(evt);
+    this.onDragEnd = (evt) => this.dragEnd(evt);
     const robot = this.data.robot;
     if (robot) {
-      robot.addEventListener('tool-grab', this.onGrab);
-      robot.addEventListener('tool-move', this.onMove);
-      robot.addEventListener('tool-release', this.onRelease);
+      robot.addEventListener('drag-start', this.onDragStart);
+      robot.addEventListener('drag-move', this.onDragMove);
+      robot.addEventListener('drag-end', this.onDragEnd);
     }
     // 버튼을 누르면 clearLines로 넘긴다
     this.onPress = () => this.clearLines();
@@ -42,23 +42,23 @@ AFRAME.registerComponent('tool-draw', {
     if (this.data.button) this.data.button.removeEventListener('button-press', this.onPress);
     const robot = this.data.robot;
     if (!robot) return;
-    robot.removeEventListener('tool-grab', this.onGrab);
-    robot.removeEventListener('tool-move', this.onMove);
-    robot.removeEventListener('tool-release', this.onRelease);
+    robot.removeEventListener('drag-start', this.onDragStart);
+    robot.removeEventListener('drag-move', this.onDragMove);
+    robot.removeEventListener('drag-end', this.onDragEnd);
   },
 
-  // 공구 끝을 잡은 순간. evt.detail.toolTipPosition에 그 순간 공구 끝의 장면 좌표가 들어 있다.
-  toolGrab(evt) {
+  // 말단을 잡은 순간. evt.detail.tcpPosition에 그 순간 말단의 장면 좌표가 들어 있다.
+  dragStart(evt) {
     // 1단계: 새 선
     this.startLine();
     // 2단계: 잡은 순간 위치를 첫 점으로
-    this.addPoint(evt.detail.toolTipPosition); // 선 끝에 점을 하나 더함
+    this.addPoint(evt.detail.tcpPosition); // 선 끝에 점을 하나 더함
   },
 
-  // 공구 끝을 끄는 동안 IK가 끝날 때마다. evt.detail.toolTipPosition에 공구 끝이 실제로 간 장면 좌표가 들어 있다.
-  toolMove(evt) {
+  // 말단을 끄는 동안 IK가 끝날 때마다. evt.detail.tcpPosition에 말단이 실제로 간 장면 좌표가 들어 있다.
+  dragMove(evt) {
     // 1단계: 장면 좌표를 addPoint로 점에 넣어봄
-    this.addPoint(evt.detail.toolTipPosition);
+    this.addPoint(evt.detail.tcpPosition);
     // 2단계: 바로 앞 점과 MIN_POINT_SPACING보다 가까우면 방금 넣은 점을 무름
     if (this.line && this.pointCount > 1) {
       const positions = this.line.geometry.attributes.position.array;
@@ -74,8 +74,8 @@ AFRAME.registerComponent('tool-draw', {
     if (this.line) this.line.geometry.setDrawRange(0, this.pointCount);
   },
 
-  // 공구 끝을 놓은 순간. detail은 없다.
-  toolRelease(evt) {
+  // 말단을 놓은 순간. detail은 없다.
+  dragEnd(evt) {
     // 1단계: 선 끝내기
     this.line = null;
   },

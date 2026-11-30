@@ -66,3 +66,16 @@ export function multiplyMatrices(a, b) {
   return result;
 }
 
+// 4x4 행렬 matrix의 역행렬을 같은 모양(행마다 배열 하나)으로 돌려준다. (3주 11/30, 사용자가 작성)
+// matrix가 말단 기준 좌표를 장면 좌표로 바꾸는 행렬이면 역행렬은 장면 좌표를 말단 기준 좌표로 바꾼다.
+// 계산 방법은 공부한 대로 정한다. 확인은 콘솔에서 three.js Matrix4.invert 결과와 비교한다.
+// 다 짜기 전에는 undefined를 돌려주고 ghost-copy는 이때 아무것도 하지 않는다.
+export function invertMatrix(matrix) {
+  // 1단계: 결과를 담을 4x4 행렬을 만듦
+
+  // 2단계: 역행렬 값을 채움
+
+  // 3단계: 결과를 돌려줌
+
+}
+

@@ -1,26 +1,26 @@
 import AFRAME from 'aframe';
 import * as THREE from 'three';
 
-// 로봇 관절마다 좌표축을 띄우고 공구 끝 아래에 장면 좌표를 글자로 띄운다. 빨강 x, 초록 y, 파랑 z.
+// 로봇 관절마다 좌표축을 띄우고 말단 아래에 장면 좌표를 글자로 띄운다. 빨강 x, 초록 y, 파랑 z.
 // 관절이 어느 축으로 도는지 눈으로 확인하는 표시 도구라 AI가 짰다. 회전축은 joint1 y, joint2~4 x, joint5 y, joint6 x.
 // 좌표축은 각 관절 노드의 자식이라 관절과 같이 돌고, 로봇 몸체에 가려도 보이게 맨 위에 그린다.
 // 글자는 장면에 바로 붙여 로봇과 같이 돌지 않게 하고 매번 카메라 쪽을 보게 한다.
 const NODE_NAMES = ['joint1', 'joint2', 'joint3', 'joint4', 'joint5', 'joint6', 'tcp'];
-const LABEL_DROP = 0.07; // 공구 끝에서 글자까지 내려간 거리 (m). 공구가 아래를 보고 있어서 위에 두면 손목을 가린다
+const LABEL_DROP = 0.07; // 말단에서 글자까지 내려간 거리 (m). 말단이 아래를 보고 있어서 위에 두면 손목을 가린다
 
 AFRAME.registerComponent('joint-axes', {
   schema: {
     size: { default: 0.08 },        // 좌표축 길이 (m)
-    showToolTip: { default: true }, // 공구 끝 장면 좌표 글자를 띄울지
+    showTcp: { default: true }, // 말단 장면 좌표 글자를 띄울지
   },
 
   init() {
     this.axesHelpers = [];
-    this.toolTip = null;
-    this.toolTipPosition = new THREE.Vector3();
+    this.tcp = null;
+    this.tcpPosition = new THREE.Vector3();
     this.cameraPosition = new THREE.Vector3();
 
-    // 공구 끝 좌표 글자. 밝은 책상과 벽 앞에서도 읽히게 반투명 검은 판 위에 흰 글자로 쓴다
+    // 말단 좌표 글자. 밝은 책상과 벽 앞에서도 읽히게 반투명 검은 판 위에 흰 글자로 쓴다
     this.labelEl = document.createElement('a-entity');
     this.labelEl.setAttribute('text', { value: '', align: 'center', color: '#FFFFFF', width: 0.5 });
     const background = document.createElement('a-plane');
@@ -48,7 +48,7 @@ AFRAME.registerComponent('joint-axes', {
     this.labelEl.remove();
   },
 
-  // 모델에서 관절과 공구 끝 노드를 찾아 좌표축을 붙인다.
+  // 모델에서 관절과 말단 노드를 찾아 좌표축을 붙인다.
   attachAxes() {
     const model = this.el.getObject3D('mesh');
     if (!model || this.axesHelpers.length > 0) return;
@@ -61,16 +61,16 @@ AFRAME.registerComponent('joint-axes', {
       node.add(helper);
       this.axesHelpers.push(helper);
     }
-    this.toolTip = model.getObjectByName('tcp');
+    this.tcp = model.getObjectByName('tcp');
   },
 
-  // 공구 끝 장면 좌표를 글자로 바꾸고 글자가 카메라를 보게 한다.
+  // 말단 장면 좌표를 글자로 바꾸고 글자가 카메라를 보게 한다.
   tick() {
-    const visible = Boolean(this.toolTip) && this.data.showToolTip;
+    const visible = Boolean(this.tcp) && this.data.showTcp;
     this.labelEl.object3D.visible = visible;
     if (!visible) return;
-    const position = this.toolTipPosition;
-    this.toolTip.getWorldPosition(position);
+    const position = this.tcpPosition;
+    this.tcp.getWorldPosition(position);
     this.labelEl.object3D.position.set(position.x, position.y - LABEL_DROP, position.z);
     this.el.sceneEl.camera.getWorldPosition(this.cameraPosition);
     this.labelEl.object3D.lookAt(this.cameraPosition);

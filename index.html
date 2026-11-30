@@ -33,16 +33,16 @@
           <a-entity axes-helper="size: 0.2"></a-entity>
           <!-- 심포니 5 공식 도면 치수로 Blender에서 만든 모델(tools/build_symphony5_drawing.py). 모델도 y가 위쪽이다.
                y축으로 70도 돌려 사용자 쪽 오른편을 보게 했다. 사용자가 책상 앞에 서면 팔을 사선 위에서 보게 되어
-               어깨, 팔꿈치, 손목이 꺾이는 각도와 공구 끝이 보인다. 정면 배치에서는 관절이 앞뒤로만 움직여 잘 보이지 않았다.
-               관절각은 robot-pose에서 정한다. 공구 끝은 예전 모델과 같은 자리이고 공구가 바로 아래를 본다.
-               joint2 + joint3 + joint4 = 90이라 공구가 수직이고, 공구 끝이 받침에서 약 0.6 m 떨어져 그 주변에 팔이 없다.
-               robot-mvp는 공구 끝 주황 공을 핀치로 잡아 끌면 관절이 따라오게 하는 AI MVP다.
-               joint-axes는 관절마다 좌표축을 띄우고 공구 끝 아래에 장면 좌표를 띄운다 -->
+               어깨, 팔꿈치, 손목이 꺾이는 각도와 말단이 보인다. 정면 배치에서는 관절이 앞뒤로만 움직여 잘 보이지 않았다.
+               관절각은 robot-pose에서 정한다. 말단은 예전 모델과 같은 자리이고 말단이 바로 아래를 본다.
+               joint2 + joint3 + joint4 = 90이라 말단이 수직이고, 말단이 받침에서 약 0.6 m 떨어져 그 주변에 팔이 없다.
+               robot-mvp는 어디서든 핀치를 쥐고 움직이면 그 양만큼 말단이 따라오게 하는 AI MVP다(핀치는 클러치). 주황 공은 말단 자리 표시다.
+               joint-axes는 관절마다 좌표축을 띄우고 말단 아래에 장면 좌표를 띄운다 -->
           <a-entity id="robot" gltf-model="./assets/models/symphony-5-drawing.glb" rotation="0 70 0" robot-pose="joint1: -9; joint2: 18; joint3: 99; joint4: -27; joint5: -90"
                     robot-mvp="left: #leftHand; right: #rightHand; desk: #desk" joint-axes="size: 0.08"></a-entity>
         </a-entity>
         <!-- 기록 저장 버튼. 책상 윗면의 오른쪽 앞, 앞 모서리와 오른쪽 모서리에서 18 cm 안쪽이다.
-             검지 끝으로 누르면 button-press를 보내고 tool-log가 받아 기록을 내려받는다 -->
+             검지 끝으로 누르면 button-press를 보내고 drag-log가 받아 기록을 내려받는다 -->
         <a-entity id="save-button" press-button="left: #leftHand; right: #rightHand; label: SAVE" position="0.42 0.75 0.22"></a-entity>
         <!-- 디버그 버튼. 저장 버튼 바로 오른쪽 12 cm에 나란히 두어 버튼을 한곳에서 찾게 한다.
              누를 때마다 손 확인 판을 보였다 숨겼다 한다. 저장 버튼과 구분되고 시연 화면에 덜 띄도록 회색이다 -->
@@ -52,10 +52,16 @@
       <!-- 손 확인 판. 책상 오른쪽에서 사용자 쪽을 본다. 시연할 때 눈이 분산되지 않도록 처음에는 숨겨 두고 #debug-button으로 띄운다.
            환경 확인 판(env-info)은 로봇을 가려서 장면에서 뺐다 -->
       <a-entity id="hand-info" hand-info="left: #leftHand; right: #rightHand" visible="false" position="0.85 1.3 -0.9" rotation="0 -43 0"></a-entity>
-      <!-- 로봇 끝 드로잉. 원점에 두어 선의 좌표가 장면 좌표와 같다. 공구 끝 위치는 #robot에서 받고 #save-button을 누르면 선을 모두 지운다 -->
-      <a-entity id="drawing" tool-draw="robot: #robot; button: #save-button"></a-entity>
-      <!-- 손과 공구 끝 위치 기록. 위치는 #robot에서 받고 #save-button을 누르면 내려받는다 -->
-      <a-entity id="log" tool-log="robot: #robot; button: #save-button"></a-entity>
+      <!-- 말단 드로잉. 원점에 두어 선의 좌표가 장면 좌표와 같다. 말단 위치는 #robot에서 받고 #save-button을 누르면 선을 모두 지운다 -->
+      <a-entity id="drawing" tcp-draw="robot: #robot; button: #save-button"></a-entity>
+      <!-- 손과 말단 위치 기록. 위치는 #robot에서 받고 #save-button을 누르면 내려받는다 -->
+      <a-entity id="log" drag-log="robot: #robot; button: #save-button"></a-entity>
+      <!-- 역행렬 확인용 물체. 한 변 6 cm 파란 상자를 책상 윗면 위, 말단 시작 위치 아래에서 5 cm 사용자 쪽에 둔다.
+           #cube-ghost는 끌기를 시작한 순간 말단 기준 상자 위치를 기억해서 끄는 동안 말단을 따라 그 자리에 뜨는 반투명 복사본이다.
+           장면 원점 바로 아래에 두어 위치가 장면 좌표와 같다 -->
+      <a-box id="cube" width="0.06" height="0.06" depth="0.06" color="#3A7BD5" position="0.116 0.78 -0.62"></a-box>
+      <a-box id="cube-ghost" width="0.06" height="0.06" depth="0.06" material="color: #3A7BD5; opacity: 0.35; transparent: true"
+             ghost-copy="robot: #robot; object: #cube"></a-box>
       <!-- 카메라 리그. 카메라와 양손을 함께 담는다.
            start-view는 PC에서 처음 열 때 책상을 30도 내려다보게 한다. VR에서는 머리 방향을 쓰므로 영향이 없다 -->
       <a-entity id="rig">

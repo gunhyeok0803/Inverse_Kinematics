@@ -1,30 +1,30 @@
 import AFRAME from 'aframe';
 
-// 로봇 공구 끝을 끄는 동안 손과 공구 끝 위치를 시간과 함께 기록한다.
+// 로봇 말단을 끄는 동안 손과 말단 위치를 시간과 함께 기록한다.
 // 4주에 손이 얼마나 떨리고 빠르게 움직이는지 재서 정밀 모드의 기준을 정할 때 이 기록을 쓴다.
-// 위치는 robot-mvp가 보내는 tool-grab, tool-move 이벤트로 받는다.
-// detail.toolTipPosition은 공구 끝, detail.handPosition은 핀치 위치이고 둘 다 장면 좌표의 복사본이다.
-// tool-draw와 달리 가까운 점을 거르지 않고 오는 대로 모두 남긴다. pinchmoved가 매 프레임 오므로 매 프레임 한 행이다.
+// 위치는 robot-mvp가 보내는 drag-start, drag-move 이벤트로 받는다.
+// detail.tcpPosition은 말단, detail.handPosition은 핀치 위치이고 둘 다 장면 좌표의 복사본이다.
+// tcp-draw와 달리 가까운 점을 거르지 않고 오는 대로 모두 남긴다. pinchmoved가 매 프레임 오므로 매 프레임 한 행이다.
 // 가상 버튼을 누르면 지금까지의 기록 전부를 CSV 파일로 내려받고 기록을 비운다. 그래서 파일 하나에 시도 한 번의 기록만 들어간다.
 
-AFRAME.registerComponent('tool-log', {
+AFRAME.registerComponent('drag-log', {
   schema: {
-    robot: { type: 'selector' },  // 공구 끝 이벤트를 보내는 로봇 엔티티(robot-mvp가 붙은 것)
+    robot: { type: 'selector' },  // 말단 이벤트를 보내는 로봇 엔티티(robot-mvp가 붙은 것)
     button: { type: 'selector' }, // 누르면 기록을 내려받는 가상 버튼 엔티티(press-button이 붙은 것)
   },
 
   init() {
-    this.rows = [];      // 기록 행을 담는 배열. 행 하나가 { time, dragNumber, eventType, handPosition, toolTipPosition } 모양의 객체 하나다
-    this.dragNumber = 0; // 끌기 번호. 공구 끝을 잡아서 놓을 때까지가 끌기 한 번이고 잡을 때마다 1씩 늘린다
+    this.rows = [];      // 기록 행을 담는 배열. 행 하나가 { time, dragNumber, eventType, handPosition, tcpPosition } 모양의 객체 하나다
+    this.dragNumber = 0; // 끌기 번호. 말단을 잡아서 놓을 때까지가 끌기 한 번이고 잡을 때마다 1씩 늘린다
 
     // 로봇과 버튼이 보내는 이벤트를 아래 함수로 넘긴다
-    this.onGrab = (evt) => this.toolGrab(evt);
-    this.onMove = (evt) => this.toolMove(evt);
+    this.onDragStart = (evt) => this.dragStart(evt);
+    this.onDragMove = (evt) => this.dragMove(evt);
     this.onPress = () => this.save();
     const { robot, button } = this.data;
     if (robot) {
-      robot.addEventListener('tool-grab', this.onGrab);
-      robot.addEventListener('tool-move', this.onMove);
+      robot.addEventListener('drag-start', this.onDragStart);
+      robot.addEventListener('drag-move', this.onDragMove);
     }
     if (button) button.addEventListener('button-press', this.onPress);
   },
@@ -32,35 +32,35 @@ AFRAME.registerComponent('tool-log', {
   remove() {
     const { robot, button } = this.data;
     if (robot) {
-      robot.removeEventListener('tool-grab', this.onGrab);
-      robot.removeEventListener('tool-move', this.onMove);
+      robot.removeEventListener('drag-start', this.onDragStart);
+      robot.removeEventListener('drag-move', this.onDragMove);
     }
     if (button) button.removeEventListener('button-press', this.onPress);
   },
 
-  // 공구 끝을 잡은 순간.
-  toolGrab(evt) {
+  // 말단을 잡은 순간.
+  dragStart(evt) {
     // 1단계: 끌기 번호를 하나 늘림
     this.dragNumber++;
 
-    // 2단계: 잡은 순간의 위치를 'grab' 행으로 기록
-    this.addRow('grab', evt.detail);
+    // 2단계: 잡은 순간의 위치를 'start' 행으로 기록
+    this.addRow('start', evt.detail);
 
   },
 
-  // 공구 끝을 끄는 동안 매 프레임.
-  toolMove(evt) {
+  // 말단을 끄는 동안 매 프레임.
+  dragMove(evt) {
     // 1단계: 이번 프레임의 위치를 'move' 행으로 기록
     this.addRow('move', evt.detail);
 
   },
 
-  // 기록 행 하나를 rows 끝에 더한다. eventType은 'grab'이나 'move', detail은 이벤트의 detail이다.
+  // 기록 행 하나를 rows 끝에 더한다. eventType은 'start'이나 'move', detail은 이벤트의 detail이다.
   addRow(eventType, detail) {
     // 1단계: 지금 시각을 ms로 구함
     const time = performance.now();
-    // 2단계: 시각, 끌기 번호, 종류, 손 위치, 공구 끝 위치를 객체 하나로 묶어 rows 끝에 넣음
-    this.rows.push({ time, dragNumber: this.dragNumber, eventType, handPosition: detail.handPosition, toolTipPosition: detail.toolTipPosition });
+    // 2단계: 시각, 끌기 번호, 종류, 손 위치, 말단 위치를 객체 하나로 묶어 rows 끝에 넣음
+    this.rows.push({ time, dragNumber: this.dragNumber, eventType, handPosition: detail.handPosition, tcpPosition: detail.tcpPosition });
 
   },
 
@@ -87,35 +87,35 @@ AFRAME.registerComponent('tool-log', {
   // drag             몇 번째 끌기인지
   // time             그 끌기를 잡은 순간부터 지난 시간. ms, 소수 첫째 자리(0.1 ms). 0인 행이 잡은 순간이다
   // hand_x ~ hand_z  손 위치. 장면 좌표 mm, 소수 둘째 자리(0.01 mm)
-  // tip_x ~ tip_z    공구 끝 위치. 단위는 손과 같다
+  // tcp_x ~ tcp_z    말단 위치. 단위는 손과 같다
   // 속도는 쓰지 않는다. 바로 앞 행과의 거리(mm) ÷ 시간 차이(ms)로 구하면 바로 m/s가 된다.
   toCSV() {
     const toMillimeters = (meters) => (meters * 1000).toFixed(2);
-    const lines = ['drag,time,hand_x,hand_y,hand_z,tip_x,tip_y,tip_z'];
+    const lines = ['drag,time,hand_x,hand_y,hand_z,tcp_x,tcp_y,tcp_z'];
     let dragStartTime = 0;  // 지금 끌기를 잡은 순간의 시각 (ms)
     let previousRow = null; // 바로 앞 행
     for (const row of this.rows) {
       // 잡은 순간이거나 끌기 번호가 바뀌면 새 끌기로 본다
-      if (row.eventType === 'grab' || !previousRow || previousRow.dragNumber !== row.dragNumber) {
+      if (row.eventType === 'start' || !previousRow || previousRow.dragNumber !== row.dragNumber) {
         dragStartTime = row.time;
       }
       const hand = row.handPosition;
-      const toolTip = row.toolTipPosition;
+      const tcp = row.tcpPosition;
       lines.push([row.dragNumber, (row.time - dragStartTime).toFixed(1),
         toMillimeters(hand.x), toMillimeters(hand.y), toMillimeters(hand.z),
-        toMillimeters(toolTip.x), toMillimeters(toolTip.y), toMillimeters(toolTip.z)].join(','));
+        toMillimeters(tcp.x), toMillimeters(tcp.y), toMillimeters(tcp.z)].join(','));
       previousRow = row;
     }
     return lines.join('\n');
   },
 
-  // 지금 날짜와 시각으로 파일 이름을 만든다. 예: tool-log-20261124-153012.csv
+  // 지금 날짜와 시각으로 파일 이름을 만든다. 예: drag-log-20261124-153012.csv
   fileName() {
     const now = new Date();
     const twoDigits = (number) => String(number).padStart(2, '0');
     const day = `${now.getFullYear()}${twoDigits(now.getMonth() + 1)}${twoDigits(now.getDate())}`;
     const time = `${twoDigits(now.getHours())}${twoDigits(now.getMinutes())}${twoDigits(now.getSeconds())}`;
-    return `tool-log-${day}-${time}.csv`;
+    return `drag-log-${day}-${time}.csv`;
   },
 
   // 글자 text를 filename이라는 파일로 내려받는다.

@@ -6,6 +6,8 @@ import { invertMatrix, multiplyMatrices } from '../lib/transform.js';
 // 물체를 집었을 때 물체가 가야 할 자리를 미리 보여 주는 표시다. 12/01 집기 컴포넌트가 같은 계산을 쓴다.
 // 이 컴포넌트는 반투명 복사본 엔티티에 붙이고 엔티티는 장면 원점 바로 아래에 둔다. 원본 물체는 움직이지 않는다.
 // 행렬은 transform.js처럼 행마다 배열 하나인 4x4 배열로 다룬다. three.js 행렬과 주고받는 부분은 AI가 짰다.
+// 행렬 이름은 무엇In기준으로 짓는다. objectInTcp는 말단 기준으로 쓴 물체 행렬이고 tcpInScene은 장면 기준으로 쓴 말단 행렬이다.
+// 곱할 때는 가운데 기준이 같아야 한다. tcpInScene × objectInTcp = objectInScene
 AFRAME.registerComponent('ghost-copy', {
   schema: {
     robot: { type: 'selector' },  // 말단 이벤트를 보내는 로봇 엔티티(robot-mvp가 붙은 것)
@@ -35,23 +37,25 @@ AFRAME.registerComponent('ghost-copy', {
 
   // 끌기를 시작한 순간. evt.detail.tcpMatrix는 그 순간 말단의 장면 행렬이다.
   dragStart(evt) {
-    const tcpScene = rowsFromMatrix4(evt.detail.tcpMatrix);    // 말단의 장면 행렬
-    const objectScene = rowsFromMatrix4(this.objectMatrix()); // 물체의 장면 행렬
-    // 1단계: 물체의 장면 행렬을 말단 기준 행렬로 바꿔 this.objectInTcp에 저장
+    const tcpInScene = rowsFromMatrix4(evt.detail.tcpMatrix);    // 장면 기준 말단 행렬
+    const objectInScene = rowsFromMatrix4(this.objectMatrix()); // 장면 기준 물체 행렬
+    // 1단계: 장면 기준 물체 행렬을 말단 기준으로 바꿔 this.objectInTcp에 저장
+    this.objectInTcp = multiplyMatrices(invertMatrix(tcpInScene), objectInScene);
 
     // 2단계: 복사본을 물체 자리에 보이게 함
-    this.showAt(objectScene);
+    this.showAt(objectInScene);
   },
 
   // 끄는 동안 IK가 끝날 때마다. evt.detail.tcpMatrix는 말단이 실제로 간 장면 행렬이다.
   dragMove(evt) {
     if (!this.objectInTcp) return;
-    const tcpScene = rowsFromMatrix4(evt.detail.tcpMatrix); // 지금 말단의 장면 행렬
-    let ghostScene = null;                                  // 복사본의 장면 행렬
-    // 1단계: 지금 말단의 장면 행렬과 저장한 말단 기준 행렬로 복사본의 장면 행렬을 구해 ghostScene에 넣음
+    const tcpInScene = rowsFromMatrix4(evt.detail.tcpMatrix); // 지금 장면 기준 말단 행렬
+    let ghostInScene = null;                                  // 장면 기준 복사본 행렬
+    // 1단계: 지금 장면 기준 말단 행렬과 저장한 말단 기준 물체 행렬로 장면 기준 복사본 행렬을 구해 ghostInScene에 넣음
+    ghostInScene = multiplyMatrices(tcpInScene, this.objectInTcp);
 
     // 2단계: 복사본을 그 자리에 놓음
-    if (ghostScene) this.showAt(ghostScene);
+    if (ghostInScene) this.showAt(ghostInScene);
   },
 
   // 아래 두 함수는 three.js와 행렬을 주고받는 틀이라 AI가 짬.

@@ -68,14 +68,48 @@ export function multiplyMatrices(a, b) {
 
 // 4x4 행렬 matrix의 역행렬을 같은 모양(행마다 배열 하나)으로 돌려준다. (3주 11/30, 사용자가 작성)
 // matrix가 말단 기준 좌표를 장면 좌표로 바꾸는 행렬이면 역행렬은 장면 좌표를 말단 기준 좌표로 바꾼다.
-// 계산 방법은 공부한 대로 정한다. 확인은 콘솔에서 three.js Matrix4.invert 결과와 비교한다.
-// 다 짜기 전에는 undefined를 돌려주고 ghost-copy는 이때 아무것도 하지 않는다.
+// 가우스-조던 소거로 구한다. [matrix | 단위 행렬]의 왼쪽을 행 연산으로 단위 행렬로 만들면 오른쪽이 역행렬이다.
+// 확인은 콘솔에서 three.js Matrix4.invert 결과와 비교한다.
 export function invertMatrix(matrix) {
-  // 1단계: 결과를 담을 4x4 행렬을 만듦
+  // 1단계: 행마다 matrix의 네 칸 뒤에 단위 행렬의 같은 행 네 칸을 이어 붙여 4x8 표 augmented를 만듦
+  //        matrix는 바꾸지 않음(concat은 새 배열을 돌려줌)
+  const augmented = matrix.map((row, i) => row.concat([i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0, i === 3 ? 1 : 0]));   
 
-  // 2단계: 역행렬 값을 채움
+  // 2단계: 열 col = 0, 1, 2, 3마다 아래 세 가지를 함
+  for (let col = 0; col < 4; col++) {
+    //   2-1 피벗 고르기:
+    let pivotRow = col;
+    for (let r = col + 1; r < 4; r++) {
+      if (Math.abs(augmented[r][col]) > Math.abs(augmented[pivotRow][col])) {
+        pivotRow = r;
+      }
+    }
+    // 피벗 행과 col행을 바꿈
+    if (pivotRow !== col) {
+      const temp = augmented[col];
+      augmented[col] = augmented[pivotRow];
+      augmented[pivotRow] = temp;
+    } 
 
-  // 3단계: 결과를 돌려줌
+    //   2-2 피벗을 1로
+    const pivot = augmented[col][col];
+    for (let j = 0; j < 8; j++) {
+      augmented[col][j] /= pivot; 
+    }
+
+    //   2-3 나머지를 0으로
+    for (let r = 0; r < 4; r++) {
+      if (r !== col) {
+        const factor = augmented[r][col]; // r행 col열 값. col행에 이 값을 곱해서 뺌
+        for (let j = 0; j < 8; j++) {
+          augmented[r][j] -= factor * augmented[col][j];
+        }
+      }
+    }
+  }
+
+  // 3단계: 행마다 오른쪽 네 칸(4~7번 칸)을 잘라 4x4 결과로 돌려줌
+  return augmented.map(row => row.slice(4, 8));
 
 }
 

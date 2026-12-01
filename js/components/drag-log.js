@@ -3,8 +3,8 @@ import AFRAME from 'aframe';
 // 로봇 말단을 끄는 동안 손과 말단 위치를 시간과 함께 기록한다.
 // 4주에 손이 얼마나 떨리고 빠르게 움직이는지 재서 정밀 모드의 기준을 정할 때 이 기록을 쓴다.
 // 위치는 robot-mvp가 보내는 drag-start, drag-move 이벤트로 받는다.
-// detail.tcpPosition은 말단, detail.handPosition은 핀치 위치이고 둘 다 장면 좌표의 복사본이다.
-// tcp-draw와 달리 가까운 점을 거르지 않고 오는 대로 모두 남긴다. pinchmoved가 매 프레임 오므로 매 프레임 한 행이다.
+// detail.tcpPosition은 말단, detail.handPosition은 손목 위치이고 둘 다 장면 좌표의 복사본이다(12/01까지는 핀치 위치).
+// tcp-draw와 달리 가까운 점을 거르지 않고 오는 대로 모두 남긴다. 쥐는 동안 gripmoved가 매 프레임 오므로 매 프레임 한 행이다.
 // 가상 버튼을 누르면 지금까지의 기록 전부를 CSV 파일로 내려받고 기록을 비운다. 그래서 파일 하나에 시도 한 번의 기록만 들어간다.
 
 AFRAME.registerComponent('drag-log', {

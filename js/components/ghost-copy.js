@@ -1,6 +1,7 @@
 import AFRAME from 'aframe';
 import * as THREE from 'three';
 import { invertMatrix, multiplyMatrices } from '../lib/transform.js';
+import { rowsFromMatrix4 } from '../lib/matrix-rows.js';
 
 // 끌기를 시작한 순간 말단 기준으로 물체가 어디 있었는지 기억하고, 끄는 동안 말단을 따라 그 자리에 반투명 복사본을 띄운다.
 // 물체를 집었을 때 물체가 가야 할 자리를 미리 보여 주는 표시다. 12/01 집기 컴포넌트가 같은 계산을 쓴다.
@@ -75,9 +76,3 @@ AFRAME.registerComponent('ghost-copy', {
     object3D.visible = true;
   },
 });
-
-// three.js Matrix4를 행마다 배열 하나인 4x4 배열로 바꾼다. Matrix4.elements는 열 순서로 들어 있어서 i행 j열은 elements[j * 4 + i]다.
-function rowsFromMatrix4(matrix4) {
-  const elements = matrix4.elements;
-  return [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => elements[j * 4 + i]));
-}

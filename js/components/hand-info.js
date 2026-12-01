@@ -2,7 +2,7 @@ import AFRAME from 'aframe';
 import * as THREE from 'three';
 import { distance } from '../lib/vec.js';
 
-// 양손의 손목과 검지 끝 위치, 핀치 상태를 판에 글자로 띄운다.
+// 양손의 손목과 검지 끝 위치, 핀치 상태, 세 손가락 쥐기 상태를 판에 글자로 띄운다.
 // 위치는 hand-tracking-controls가 매 프레임 채우는 관절 행렬 배열(jointPoses)에서 읽는다.
 // jointPoses는 문서에 없는 내부 값이라 A-Frame 버전을 바꾸면 다시 확인한다.
 // A-Frame 기본 글꼴에는 한글이 없어서 판의 글자는 영어로 쓴다.
@@ -95,6 +95,11 @@ AFRAME.registerComponent('hand-info', {
       lines.push(`${side} thumb ${this.formatPosition(this.thumbTip)}`);
       lines.push(`${side} index ${this.formatPosition(this.indexTip)}`);
       lines.push(`${side} pinch ${this.pinched[side] ? 'ON' : 'off'}`);
+      // 세 손가락 쥐기 확인용(AI). hand-grip의 중지, 약지, 새끼 굽힘 비율과 쥐기 상태. Quest에서 기준값을 맞출 때 본다
+      const grip = handEl.components['hand-grip'];
+      if (grip) {
+        lines.push(`${side} grip ${grip.curls.map((curl) => curl.toFixed(2)).join(' ')} ${grip.gripping ? 'ON' : 'off'}`);
+      }
     }
     this.el.setAttribute('text', 'value', lines.join('\n'));
   },

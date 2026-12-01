@@ -34,12 +34,17 @@
           <!-- 심포니 5 공식 도면 치수로 Blender에서 만든 모델(tools/build_symphony5_drawing.py). 모델도 y가 위쪽이다.
                y축으로 70도 돌려 사용자 쪽 오른편을 보게 했다. 사용자가 책상 앞에 서면 팔을 사선 위에서 보게 되어
                어깨, 팔꿈치, 손목이 꺾이는 각도와 말단이 보인다. 정면 배치에서는 관절이 앞뒤로만 움직여 잘 보이지 않았다.
-               관절각은 robot-pose에서 정한다. 말단은 예전 모델과 같은 자리이고 말단이 바로 아래를 본다.
+               관절각은 robot-pose에서 정한다. 그리퍼가 바로 아래를 보고 말단은 그리퍼의 닫힌 두 패드 사이라 장면 높이 약 0.869 m다.
                joint2 + joint3 + joint4 = 90이라 말단이 수직이고, 말단이 받침에서 약 0.6 m 떨어져 그 주변에 팔이 없다.
-               robot-mvp는 어디서든 핀치를 쥐고 움직이면 그 양만큼 말단이 따라오게 하는 AI MVP다(핀치는 클러치). 주황 공은 말단 자리 표시다.
+               robot-mvp는 세 손가락(중지, 약지, 새끼)을 쥐는 동안 손목이 움직이고 돈 만큼 말단 위치와 방향이 따라오게 하는 AI MVP다(쥐기는 클러치). 주황 공은 말단 자리 표시다.
                joint-axes는 관절마다 좌표축을 띄우고 말단 아래에 장면 좌표를 띄운다 -->
           <a-entity id="robot" gltf-model="./assets/models/symphony-5-drawing.glb" rotation="0 70 0" robot-pose="joint1: -9; joint2: 18; joint3: 99; joint4: -27; joint5: -90"
                     robot-mvp="left: #leftHand; right: #rightHand; desk: #desk" joint-axes="size: 0.08"></a-entity>
+          <!-- 임시 그리퍼. PickNik ros2_robotiq_gripper의 Robotiq 2F-85 메시로 만든 모델(tools/build_gripper_2f85.py)이고 연결판이 들어 있다.
+               gripper가 모델을 #robot의 joint6 플랜지 면으로 옮겨 붙이고 말단(tcp)을 닫힌 두 패드 사이 가운데로 옮긴다.
+               그래서 이 엔티티의 위치는 쓰지 않는다. 엄지와 검지 핀치를 할 때마다 닫힘과 열림이 바뀐다(mode: hold면 핀치하는 동안만 닫힘).
+               #robot 안에 두면 이 모델의 model-loaded가 #robot까지 올라가 robot-mvp가 한 번 더 모델을 읽으므로 옆에 둔다 -->
+          <a-entity id="gripper" gltf-model="./assets/models/gripper-2f85.glb" gripper="robot: #robot; left: #leftHand; right: #rightHand"></a-entity>
         </a-entity>
         <!-- 기록 저장 버튼. 책상 윗면의 오른쪽 앞, 앞 모서리와 오른쪽 모서리에서 18 cm 안쪽이다.
              검지 끝으로 누르면 button-press를 보내고 drag-log가 받아 기록을 내려받는다 -->
@@ -62,12 +67,16 @@
       <a-box id="cube" width="0.06" height="0.06" depth="0.06" color="#3A7BD5" position="0.116 0.78 -0.62"></a-box>
       <a-box id="cube-ghost" width="0.06" height="0.06" depth="0.06" material="color: #3A7BD5; opacity: 0.35; transparent: true"
              ghost-copy="robot: #robot; object: #cube"></a-box>
+      <!-- 집기. 그리퍼가 닫히기 시작하는 순간 #cube가 두 손가락 사이에 있는지 판정한다. 말단의 반투명 초록 상자가 손가락 사이 범위다.
+           집히면 그리퍼가 상자 폭에서 멈추고 상자가 말단을 따라간다. 그리퍼가 열리기 시작하면 놓는다 -->
+      <a-entity id="grasp" grasp="robot: #robot; gripper: #gripper; object: #cube"></a-entity>
       <!-- 카메라 리그. 카메라와 양손을 함께 담는다.
            start-view는 PC에서 처음 열 때 책상을 30도 내려다보게 한다. VR에서는 머리 방향을 쓰므로 영향이 없다 -->
       <a-entity id="rig">
         <a-entity camera position="0 1.6 0" look-controls wasd-controls start-view="pitch: -30"></a-entity>
-        <a-entity id="leftHand" hand-tracking-controls="hand: left"></a-entity>
-        <a-entity id="rightHand" hand-tracking-controls="hand: right"></a-entity>
+        <!-- hand-grip은 중지, 약지, 새끼를 쥐었는지 보고 gripstarted, gripmoved, gripended를 보낸다. robot-mvp가 받아 말단을 손목에 따라오게 한다 -->
+        <a-entity id="leftHand" hand-tracking-controls="hand: left" hand-grip></a-entity>
+        <a-entity id="rightHand" hand-tracking-controls="hand: right" hand-grip></a-entity>
       </a-entity>
     </a-scene>
   </body>

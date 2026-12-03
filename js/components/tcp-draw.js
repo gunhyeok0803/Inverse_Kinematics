@@ -8,6 +8,7 @@ import { distance } from '../lib/vec.js';
 // 엔티티를 장면 원점에 두므로 선의 좌표는 장면 좌표와 같다.
 // WebGL 선은 굵기가 1픽셀로 고정이라 Quest에서 가늘면 나중에 굵은 선으로 바꾼다.
 // 가상 버튼(SAVE)을 누르면 지금까지 그린 선을 모두 지운다. 기록 저장과 같은 버튼이라 저장한 시도의 선이 함께 지워진다.
+// enabled가 false면 선을 그리지 않는다. 장면에서는 DRAW 버튼(draw-toggle)으로 켰을 때만 그린다(12/03, 집기와 섞이지 않게).
 const MAX_POINTS = 2000;          // 선 하나에 담을 수 있는 최대 점 수
 const MIN_POINT_SPACING = 0.001;  // 선의 점 간격(m). 마지막 점에서 이만큼 움직였을 때만 점을 더한다. 로봇이 움직이는 정밀도와는 상관없다
 
@@ -16,6 +17,7 @@ AFRAME.registerComponent('tcp-draw', {
     color: { default: '#E0218A' }, // 선 색. 검은 로봇, 회색 바닥, 밝은 책상과 구분되는 자홍색
     robot: { type: 'selector' },   // 말단 이벤트를 보내는 로봇 엔티티(robot-mvp가 붙은 것)
     button: { type: 'selector' },  // 누르면 선을 모두 지우는 가상 버튼 엔티티(press-button이 붙은 것)
+    enabled: { default: true },    // false면 말단이 움직여도 선을 그리지 않는다
   },
 
   init() {
@@ -23,9 +25,14 @@ AFRAME.registerComponent('tcp-draw', {
     this.pointCount = 0; // 지금 선에 들어간 점 수
     this.lineCount = 0;  // 지금까지 만든 선 수. 선마다 이름을 line0, line1로 붙인다
 
-    // 로봇이 보내는 이벤트를 아래 세 함수로 넘긴다
-    this.onDragStart = (evt) => this.dragStart(evt);
-    this.onDragMove = (evt) => this.dragMove(evt);
+    // 로봇이 보내는 이벤트를 아래 세 함수로 넘긴다. 꺼져 있으면 넘기지 않는다.
+    // 끄는 도중에 켜면 그다음 drag-move에서 새 선을 시작한다(drag-move의 detail에도 tcpPosition이 있다)
+    this.onDragStart = (evt) => { if (this.data.enabled) this.dragStart(evt); };
+    this.onDragMove = (evt) => {
+      if (!this.data.enabled) return;
+      if (this.line) this.dragMove(evt);
+      else this.dragStart(evt);
+    };
     this.onDragEnd = (evt) => this.dragEnd(evt);
     const robot = this.data.robot;
     if (robot) {
@@ -36,6 +43,11 @@ AFRAME.registerComponent('tcp-draw', {
     // 버튼을 누르면 clearLines로 넘긴다
     this.onPress = () => this.clearLines();
     if (this.data.button) this.data.button.addEventListener('button-press', this.onPress);
+  },
+
+  update(oldData) {
+    // 끄면 지금 그리던 선을 끝낸다. 그린 선은 SAVE를 누를 때까지 남는다
+    if (oldData.enabled && !this.data.enabled) this.line = null;
   },
 
   remove() {

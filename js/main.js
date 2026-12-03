@@ -15,6 +15,7 @@ import './components/start-view.js';
 import './components/joint-axes.js';
 import './components/vr-exit-button.js';
 import './components/visible-toggle.js';
+import './components/draw-toggle.js';
 import './components/ghost-copy.js';
 import './components/gripper.js';
 import './components/hand-grip.js';

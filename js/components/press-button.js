@@ -46,6 +46,8 @@ AFRAME.registerComponent('press-button', {
   update() {
     // 책상이 밝아서 글자는 짙은 색으로 쓴다
     this.labelEl.setAttribute('text', { value: this.data.label, align: 'center', color: '#222222', width: 0.6 });
+    // 색이 바뀌면 바로 보이게 한다(draw-toggle이 켜고 꺼진 상태를 색으로 보임). 눌린 동안에는 뗄 때 바뀐다
+    if (!this.looksPressed) this.buttonMesh.material.color.set(this.data.color);
   },
 
   remove() {

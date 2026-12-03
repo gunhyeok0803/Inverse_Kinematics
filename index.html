@@ -37,6 +37,7 @@
                관절각은 robot-pose에서 정한다. 그리퍼가 바로 아래를 보고 말단은 그리퍼의 닫힌 두 패드 사이라 장면 높이 약 0.869 m다.
                joint2 + joint3 + joint4 = 90이라 말단이 수직이고, 말단이 받침에서 약 0.6 m 떨어져 그 주변에 팔이 없다.
                robot-mvp는 오른손 세 손가락(중지, 약지, 새끼)을 쥐는 동안 손목이 움직이고 돈 만큼 말단 위치와 방향이 따라오게 하는 AI MVP다(쥐기는 클러치).
+               DRAW 모드(펜)에서는 쥐기 대신 오른손 엄지와 검지 핀치가 클러치이고 핀치 점이 움직인 만큼 펜 끝이 따라온다(12/03, 핀치 정확도 측정).
                왼손은 조작대 버튼을 맡아서 robot-mvp에 넘기지 않는다(12/03). 주황 공은 말단 자리 표시다.
                robot-mvp는 IK를 푼 뒤 팔, 그리퍼, #grasp가 잡은 상자의 가장 낮은 점이 책상 윗면보다 1 mm 위에 있게 목표를 올린다(책상 충돌).
                joint-axes는 관절마다 좌표축을 띄우고 말단 아래에 장면 좌표를 띄운다.
@@ -80,10 +81,11 @@
            처음에는 꺼져 있고 #draw-button으로 켰을 때만 그린다 -->
       <a-entity id="drawing" tcp-draw="robot: #robot; button: #save-button; enabled: false"></a-entity>
       <!-- 목표 점과 조작 오차. DRAW 모드에서 책상에 목표 점 다섯 개를 표시하고 펜 끝과 지금 목표 사이 거리(mm)를 점 위에 띄운다.
-           오른손 핀치로 그 순간 거리를 기록하고 다음 점으로 넘어가며 #save-button을 누르면 target-errors CSV를 내려받는다 -->
-      <a-entity id="targets" target-points="robot: #robot; desk: #desk; hand: #rightHand; button: #save-button"></a-entity>
-      <!-- 손과 말단 위치 기록. 위치는 #robot에서 받고 #save-button을 누르면 내려받는다 -->
-      <a-entity id="log" drag-log="robot: #robot; button: #save-button"></a-entity>
+           핀치를 뗀 순간 펜 끝이 목표 1 cm 안이면 다음 점으로 넘어간다. #save-button을 누르면 처음 점으로 돌아간다 -->
+      <a-entity id="targets" target-points="robot: #robot; desk: #desk; button: #save-button"></a-entity>
+      <!-- 손과 말단 위치 기록. 위치는 #robot에서 받고 그리퍼 모드에서는 #gripper가 닫혀 있는지, DRAW 모드에서는 #targets의
+           지금 목표 점과 거리도 같은 행에 적는다. #save-button을 누르면 CSV 하나로 내려받는다 -->
+      <a-entity id="log" drag-log="robot: #robot; button: #save-button; targets: #targets; gripper: #gripper"></a-entity>
       <!-- 역행렬 확인용 물체. 한 변 6 cm 파란 상자를 책상 윗면 위, 말단 시작 위치 아래에서 5 cm 사용자 쪽에 둔다.
            #cube-ghost는 끌기를 시작한 순간 말단 기준 상자 위치를 기억해서 끄는 동안 말단을 따라 그 자리에 뜨는 반투명 복사본이다.
            장면 원점 바로 아래에 두어 위치가 장면 좌표와 같다.
@@ -100,6 +102,7 @@
       <a-entity id="rig">
         <a-entity camera position="0 1.6 0" look-controls wasd-controls start-view="pitch: -30"></a-entity>
         <!-- hand-grip은 중지, 약지, 새끼를 쥐었는지 보고 gripstarted, gripmoved, gripended를 보낸다. robot-mvp가 오른손 것만 받아 말단을 손목에 따라오게 한다.
+             hand-tracking-controls의 오른손 핀치는 그리퍼일 때 그리퍼를 여닫고 DRAW 모드일 때 펜 끝을 끄는 클러치가 된다.
              왼손 hand-grip은 손 확인 판의 쥐기 표시에만 쓴다 -->
         <a-entity id="leftHand" hand-tracking-controls="hand: left" hand-grip></a-entity>
         <a-entity id="rightHand" hand-tracking-controls="hand: right" hand-grip></a-entity>

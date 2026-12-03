@@ -36,8 +36,7 @@
                어깨, 팔꿈치, 손목이 꺾이는 각도와 말단이 보인다. 정면 배치에서는 관절이 앞뒤로만 움직여 잘 보이지 않았다.
                관절각은 robot-pose에서 정한다. 그리퍼가 바로 아래를 보고 말단은 그리퍼의 닫힌 두 패드 사이라 장면 높이 약 0.869 m다.
                joint2 + joint3 + joint4 = 90이라 말단이 수직이고, 말단이 받침에서 약 0.6 m 떨어져 그 주변에 팔이 없다.
-               robot-mvp는 오른손 세 손가락(중지, 약지, 새끼)을 쥐는 동안 손목이 움직이고 돈 만큼 말단 위치와 방향이 따라오게 하는 AI MVP다(쥐기는 클러치).
-               DRAW 모드(펜)에서는 쥐기 대신 오른손 엄지와 검지 핀치가 클러치이고 핀치 점이 움직인 만큼 펜 끝이 따라온다(12/03, 핀치 정확도 측정).
+               robot-mvp는 오른손 세 손가락(중지, 약지, 새끼)을 쥐는 동안 손목이 움직이고 돈 만큼 말단 위치와 방향이 따라오게 하는 AI MVP다(세 손가락 쥐기가 클러치).
                왼손은 조작대 버튼을 맡아서 robot-mvp에 넘기지 않는다(12/03). 주황 공은 말단 자리 표시다.
                robot-mvp는 IK를 푼 뒤 팔, 그리퍼, #grasp가 잡은 상자의 가장 낮은 점이 책상 윗면보다 1 mm 위에 있게 목표를 올린다(책상 충돌).
                joint-axes는 관절마다 좌표축을 띄우고 말단 아래에 장면 좌표를 띄운다.
@@ -50,42 +49,31 @@
                mode: toggle로 바꾸면 붙일 때마다 닫힘과 열림이 바뀐다.
                #robot 안에 두면 이 모델의 model-loaded가 #robot까지 올라가 robot-mvp가 한 번 더 모델을 읽으므로 옆에 둔다 -->
           <a-entity id="gripper" gltf-model="./assets/models/gripper-2f85.glb" gripper="robot: #robot; right: #rightHand; mode: hold"></a-entity>
-          <!-- 펜 도구. DRAW 모드에서 그리퍼 대신 joint6 플랜지 면에 다는 10 cm 펜이고 펜 끝이 말단이다(pen-tool).
-               그리퍼를 단 채 그리면 손가락 끝이 먼저 책상에 닿아 말단이 책상 면까지 못 내려가서 도구를 바꾼다. 처음에는 숨겨져 있다 -->
-          <a-entity id="pen" pen-tool="robot: #robot"></a-entity>
         </a-entity>
       </a-entity>
 
       <!-- 왼쪽 조작대. 사용자 바로 왼쪽 0.55 m에 책상과 직각으로 세운 받침이다.
            책상 위 버튼이 로봇과 상자 주변에서 거슬려서 12/03에 책상 밖으로 옮겼고 정면 시야에서도 빼려고 옆으로 돌렸다.
            y축으로 90도 돌려 버튼 줄이 앞뒤로 놓이고 사용자 쪽을 본다. 앞을 볼 때는 안 보이고 왼쪽으로 돌아서 누른다.
-           윗면은 책상과 같은 0.75 m다. 버튼은 왼손 검지로만 누른다. 오른손은 로봇(쥐기)과 그리퍼(핀치)만 맡는다.
-           검지로 가리키면 중지, 약지, 새끼가 접혀 쥐기가 되는데 왼손 쥐기는 로봇이 듣지 않아서 누르는 동안 로봇이 움직이지 않는다.
+           윗면은 책상과 같은 0.75 m다. 버튼은 왼손 검지로만 누른다. 오른손은 로봇(세 손가락 쥐기)과 그리퍼(핀치)만 맡는다.
+           검지로 가리키면 중지, 약지, 새끼가 접혀 세 손가락 쥐기가 되는데 왼손 것은 로봇이 듣지 않아서 누르는 동안 로봇이 움직이지 않는다.
            거리 0.55 m는 Quest에서 써 보고 맞춘다 -->
       <a-entity id="button-stand" position="-0.55 0 -0.05" rotation="0 90 0">
         <a-box width="0.04" height="0.72" depth="0.04" position="0 0.36 0" color="#33383E"></a-box>
         <a-box width="0.40" height="0.03" depth="0.12" position="0 0.735 0" color="#D9DCE0"></a-box>
-        <!-- 드로잉 버튼. 누를 때마다 말단 드로잉을 켜고 끈다(처음에는 꺼짐). 집기를 할 때 선이 같이 그려지면 헷갈려서 켰을 때만 그린다.
-             켜면 자홍색 DRAW ON, 끄면 회색 DRAW OFF다 -->
-        <a-entity id="draw-button" press-button="left: #leftHand; label: DRAW OFF; color: #6C757D" draw-toggle="target: #drawing; gripper: #gripper; pen: #pen; grasp: #grasp; targets: #targets" position="-0.12 0.75 0"></a-entity>
-        <!-- 기록 저장 버튼. 누르면 button-press를 보내고 drag-log가 받아 기록을 내려받는다. tcp-draw는 선을 모두 지운다 -->
-        <a-entity id="save-button" press-button="left: #leftHand; label: SAVE" position="0 0.75 0"></a-entity>
+        <!-- 기록 저장 버튼. 누르면 button-press를 보내고 drag-log가 받아 기록을 내려받는다.
+             DRAW 버튼(말단 드로잉, 펜 도구, 목표 점)은 12/03에 뺐다(사용자 결정) -->
+        <a-entity id="save-button" press-button="left: #leftHand; label: SAVE" position="-0.06 0.75 0"></a-entity>
         <!-- 디버그 버튼. 누를 때마다 손 확인 판을 보였다 숨겼다 한다. 시연 화면에 덜 띄도록 회색이다 -->
-        <a-entity id="debug-button" press-button="left: #leftHand; label: DEBUG; color: #6C757D" visible-toggle="target: #hand-info" position="0.12 0.75 0"></a-entity>
+        <a-entity id="debug-button" press-button="left: #leftHand; label: DEBUG; color: #6C757D" visible-toggle="target: #hand-info" position="0.06 0.75 0"></a-entity>
       </a-entity>
 
       <!-- 손 확인 판. 책상 오른쪽에서 사용자 쪽을 본다. 시연할 때 눈이 분산되지 않도록 처음에는 숨겨 두고 #debug-button으로 띄운다.
            환경 확인 판(env-info)은 로봇을 가려서 장면에서 뺐다 -->
       <a-entity id="hand-info" hand-info="left: #leftHand; right: #rightHand" visible="false" position="0.85 1.3 -0.9" rotation="0 -43 0"></a-entity>
-      <!-- 말단 드로잉. 원점에 두어 선의 좌표가 장면 좌표와 같다. 말단 위치는 #robot에서 받고 #save-button을 누르면 선을 모두 지운다.
-           처음에는 꺼져 있고 #draw-button으로 켰을 때만 그린다 -->
-      <a-entity id="drawing" tcp-draw="robot: #robot; button: #save-button; enabled: false"></a-entity>
-      <!-- 목표 점과 조작 오차. DRAW 모드에서 책상에 목표 점 다섯 개를 표시하고 펜 끝과 지금 목표 사이 거리(mm)를 점 위에 띄운다.
-           핀치를 뗀 순간 펜 끝이 목표 1 cm 안이면 다음 점으로 넘어간다. #save-button을 누르면 처음 점으로 돌아간다 -->
-      <a-entity id="targets" target-points="robot: #robot; desk: #desk; button: #save-button"></a-entity>
-      <!-- 손과 말단 위치 기록. 위치는 #robot에서 받고 그리퍼 모드에서는 #gripper가 닫혀 있는지, DRAW 모드에서는 #targets의
-           지금 목표 점과 거리도 같은 행에 적는다. #save-button을 누르면 CSV 하나로 내려받는다 -->
-      <a-entity id="log" drag-log="robot: #robot; button: #save-button; targets: #targets; gripper: #gripper"></a-entity>
+      <!-- 손과 말단 위치 기록. 위치는 #robot에서 받고 #gripper가 닫혀 있는지도 같은 행에 적는다. #save-button을 누르면 CSV로 내려받는다.
+           목표 점과 조작 오차는 4주(12/08)에 물체를 목표 지점에 내려놓는 과제와 함께 더한다 -->
+      <a-entity id="log" drag-log="robot: #robot; button: #save-button; gripper: #gripper"></a-entity>
       <!-- 역행렬 확인용 물체. 한 변 6 cm 파란 상자를 책상 윗면 위, 말단 시작 위치 아래에서 5 cm 사용자 쪽에 둔다.
            #cube-ghost는 끌기를 시작한 순간 말단 기준 상자 위치를 기억해서 끄는 동안 말단을 따라 그 자리에 뜨는 반투명 복사본이다.
            장면 원점 바로 아래에 두어 위치가 장면 좌표와 같다.
@@ -102,7 +90,7 @@
       <a-entity id="rig">
         <a-entity camera position="0 1.6 0" look-controls wasd-controls start-view="pitch: -30"></a-entity>
         <!-- hand-grip은 중지, 약지, 새끼를 쥐었는지 보고 gripstarted, gripmoved, gripended를 보낸다. robot-mvp가 오른손 것만 받아 말단을 손목에 따라오게 한다.
-             hand-tracking-controls의 오른손 핀치는 그리퍼일 때 그리퍼를 여닫고 DRAW 모드일 때 펜 끝을 끄는 클러치가 된다.
+             hand-tracking-controls의 오른손 핀치는 그리퍼를 여닫는다.
              왼손 hand-grip은 손 확인 판의 쥐기 표시에만 쓴다 -->
         <a-entity id="leftHand" hand-tracking-controls="hand: left" hand-grip></a-entity>
         <a-entity id="rightHand" hand-tracking-controls="hand: right" hand-grip></a-entity>

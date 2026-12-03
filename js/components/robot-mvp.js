@@ -7,10 +7,7 @@ import { solveLinearSystem } from '../lib/linear-solve.js';
 // 로봇 MVP. 세 손가락(중지, 약지, 새끼)을 쥐는 동안 말단(모델의 tcp 노드)이 손목을 따라오게 관절을 돌린다.
 // 쥐기는 클러치이자 활성화 스위치다. 쥐는 동안 손목이 움직이고 돈 만큼 말단 목표를 옮기고 돌리며 손가락을 펴면 그 자리에 멈춘다.
 // 그래서 손과 말단이 떨어져 있어도 조작하는 점은 늘 말단 한 점이다. 쥐기 판정은 손마다 붙은 hand-grip이 한다.
-// 엄지와 검지 핀치는 그리퍼를 여닫는 데 쓴다(gripper). 12/01에 핀치 클러치에서 쥐기 클러치로 바꿨다.
-// DRAW 모드(펜 도구)에서는 2주 방식대로 오른손 엄지와 검지 핀치가 클러치다(12/03 사용자 결정, 핀치 정확도 측정).
-// 핀치하는 동안 핀치 점(엄지 끝과 검지 끝 가운데)이 움직인 만큼 말단을 옮기고 손목이 돈 만큼 돌린다. 이때 쥐기는 듣지 않는다.
-// 어느 클러치를 쓸지는 pen-tool이 보내는 tool-change로 정한다(펜이면 핀치, 그리퍼면 쥐기).
+// 엄지와 검지 핀치는 그리퍼를 여닫는 데 쓴다(gripper). 12/01에 핀치 클러치에서 세 손가락 쥐기 클러치로 바꿨다.
 // AI가 만든 기준 코드다. 5~6주에 직접 짤 CCD와 Jacobian IK를 이 결과와 비교한다.
 // IK는 말단 위치와 방향을 함께 맞추는 감쇠 최소제곱(DLS)이고 joint1~joint6을 모두 돌린다(12/01, 그 전에는 위치만 맞추는 CCD).
 // 손목 위치와 방향은 reference space 기준이다. #rig가 원점에 있어서 장면 좌표와 같다고 본다.
@@ -73,9 +70,8 @@ AFRAME.registerComponent('robot-mvp', {
     this.joints = null;
     this.tcp = null;
     this.draggingHand = null;                              // 지금 끌고 있는 손 엔티티
-    this.clutch = 'grip';                                  // 클러치. 'grip' 세 손가락 쥐기(그리퍼), 'pinch' 엄지와 검지 핀치(펜)
     this.dragStartTcp = new THREE.Vector3();               // 끌기를 시작한 순간 말단 위치
-    this.dragStartHand = new THREE.Vector3();              // 끌기를 시작한 순간 손 위치(쥐기면 손목, 핀치면 핀치 점)
+    this.dragStartHand = new THREE.Vector3();              // 끌기를 시작한 순간 손목 위치
     this.dragStartTcpRotation = new THREE.Quaternion();    // 끌기를 시작한 순간 말단 방향
     this.dragStartWristInverse = new THREE.Quaternion();   // 끌기를 시작한 순간 손목 방향의 역회전
     this.target = new THREE.Vector3();                     // IK에 넘기는 말단 목표 위치
@@ -113,48 +109,19 @@ AFRAME.registerComponent('robot-mvp', {
     this.el.addEventListener('model-loaded', this.onLoaded);
     if (this.el.getObject3D('mesh')) this.setupModel();
 
-    // 쥐기(hand-grip). detail.position은 손목 위치, detail.rotation은 손목 방향이다. 그리퍼를 달았을 때만 듣는다
-    this.onGripStart = (evt) => {
-      if (this.clutch === 'grip') this.startDrag(evt.currentTarget, evt.detail.position, evt.detail.rotation);
-    };
+    // 세 손가락 쥐기(hand-grip). detail.position은 손목 위치, detail.rotation은 손목 방향이다
+    this.onGripStart = (evt) => this.startDrag(evt.currentTarget, evt.detail.position, evt.detail.rotation);
     this.onGripMove = (evt) => {
-      if (this.clutch === 'grip' && evt.currentTarget === this.draggingHand) this.moveDrag(evt.detail.position, evt.detail.rotation);
+      if (evt.currentTarget === this.draggingHand) this.moveDrag(evt.detail.position, evt.detail.rotation);
     };
     this.onGripEnd = (evt) => {
-      if (this.clutch === 'grip' && evt.currentTarget === this.draggingHand) this.endDrag(false);
+      if (evt.currentTarget === this.draggingHand) this.endDrag();
     };
-    // 핀치(A-Frame hand-tracking-controls). detail.position은 핀치 점, detail.wristRotation은 손목 방향이다. 펜을 달았을 때만 듣는다.
-    // 엄지와 검지 끝이 1.5 cm보다 가까워지면 시작하고 2 cm보다 멀어지면 끝난다. 그 사이에 손가락이 벌어지며 핀치 점이 움직인 것도
-    // pinchmoved로 와서 말단이 따라간다. 이것이 놓는 순간 생기는 밀림이고 drag-log에 그대로 남는다
-    this.onPinchStart = (evt) => {
-      if (this.clutch === 'pinch') this.startDrag(evt.currentTarget, evt.detail.position, evt.detail.wristRotation);
-    };
-    this.onPinchMove = (evt) => {
-      if (this.clutch === 'pinch' && evt.currentTarget === this.draggingHand) this.moveDrag(evt.detail.position, evt.detail.wristRotation);
-    };
-    this.onPinchEnd = (evt) => {
-      if (this.clutch === 'pinch' && evt.currentTarget === this.draggingHand) this.endDrag(false);
-    };
-    // 도구를 바꾼 순간(pen-tool이 보냄). 말단이 새 도구 끝으로 옮겨져 끌기를 시작한 순간의 말단 위치가 맞지 않게 되므로
-    // 끄는 중이면 끌기를 끝낸다. 다시 쥐거나 핀치하면 새 말단에서 시작한다. 펜이면 핀치, 그리퍼면 쥐기를 클러치로 쓴다.
-    // 펜일 때는 펜 끝이 말단을 보여 주므로 말단 공을 숨긴다
-    this.onToolChange = (evt) => {
-      if (this.draggingHand) this.endDrag(true);
-      this.clutch = evt.detail.tool === 'pen' ? 'pinch' : 'grip';
-      if (this.tcpMarker) this.tcpMarker.visible = evt.detail.tool !== 'pen';
-    };
-    this.el.addEventListener('tool-change', this.onToolChange);
     for (const handEl of [this.data.left, this.data.right]) {
       if (!handEl) continue;
       handEl.addEventListener('gripstarted', this.onGripStart);
       handEl.addEventListener('gripmoved', this.onGripMove);
       handEl.addEventListener('gripended', this.onGripEnd);
-    }
-    // 핀치 클러치는 오른손만 쓴다. 왼손은 조작대 버튼을 누른다
-    if (this.data.right) {
-      this.data.right.addEventListener('pinchstarted', this.onPinchStart);
-      this.data.right.addEventListener('pinchmoved', this.onPinchMove);
-      this.data.right.addEventListener('pinchended', this.onPinchEnd);
     }
 
     // 집기가 물체를 잡은 순간 물체 꼭짓점을 말단 기준 좌표로 바꿔 둔다. 잡은 물체는 말단과 함께 움직이므로
@@ -177,17 +144,11 @@ AFRAME.registerComponent('robot-mvp', {
 
   remove() {
     this.el.removeEventListener('model-loaded', this.onLoaded);
-    this.el.removeEventListener('tool-change', this.onToolChange);
     for (const handEl of [this.data.left, this.data.right]) {
       if (!handEl) continue;
       handEl.removeEventListener('gripstarted', this.onGripStart);
       handEl.removeEventListener('gripmoved', this.onGripMove);
       handEl.removeEventListener('gripended', this.onGripEnd);
-    }
-    if (this.data.right) {
-      this.data.right.removeEventListener('pinchstarted', this.onPinchStart);
-      this.data.right.removeEventListener('pinchmoved', this.onPinchMove);
-      this.data.right.removeEventListener('pinchended', this.onPinchEnd);
     }
     if (this.data.grasp) {
       this.data.grasp.removeEventListener('grasp-start', this.onGraspStart);
@@ -218,8 +179,7 @@ AFRAME.registerComponent('robot-mvp', {
     this.tcp.add(this.tcpMarker);
   },
 
-  // 끌기(쥐기나 핀치)를 시작한 순간. 손이 어디에 있든 상관없다. handPosition과 handRotation은 이벤트 detail의 것이라
-  // A-Frame이 다음 프레임에 다시 쓸 수 있어서 복사해 둔다
+  // 끌기(세 손가락 쥐기)를 시작한 순간. 손이 어디에 있든 상관없다. handPosition은 손목 위치, handRotation은 손목 방향이다
   startDrag(handEl, handPosition, handRotation) {
     if (!this.tcp || this.draggingHand) return;
     this.draggingHand = handEl;
@@ -230,12 +190,12 @@ AFRAME.registerComponent('robot-mvp', {
     this.boxFace = null;
     this.previousPoseValid = false;
     this.setTcpMarkerLook(true);
-    // 끌기를 시작한 순간의 말단 위치와 장면 행렬, 손 위치를 알린다. 받는 쪽이 저장해도 되도록 복사본을 보낸다
+    // 끌기를 시작한 순간의 말단 위치와 장면 행렬, 손목 위치를 알린다. 받는 쪽이 저장해도 되도록 복사본을 보낸다
     this.el.emit('drag-start', { tcpPosition: this.dragStartTcp.clone(), tcpMatrix: this.tcpMatrix(), handPosition: this.dragStartHand.clone() });
   },
 
   // 끄는 동안 매 프레임.
-  // 말단 목표 위치 = 끌기를 시작한 순간 말단 위치 + 그때부터 손(손목이나 핀치 점)이 움직인 양
+  // 말단 목표 위치 = 끌기를 시작한 순간 말단 위치 + 그때부터 손목이 움직인 양
   // 말단 목표 방향 = 끌기를 시작한 순간 말단 방향을 그때부터 손목이 장면 기준으로 돈 만큼 돌린 것
   moveDrag(handPosition, handRotation) {
     this.target.subVectors(handPosition, this.dragStartHand).add(this.dragStartTcp);
@@ -258,7 +218,7 @@ AFRAME.registerComponent('robot-mvp', {
       if (lift > 0 || pushed) this.target.add(this.boxPushVector);
       else if (pass > 0) break;
     }
-    // IK가 끝난 뒤 말단이 실제로 간 위치와 장면 행렬, 이번 프레임의 손 위치를 알린다.
+    // IK가 끝난 뒤 말단이 실제로 간 위치와 장면 행렬, 이번 프레임의 손목 위치를 알린다.
     // 목표에 못 닿으면 말단은 목표와 다를 수 있다
     this.tcp.getWorldPosition(this.tcpPosition);
     // 마지막 바퀴의 boxPush가 적은 행렬이 곧 이번 프레임 마지막 자세다(그 뒤로는 IK를 풀지 않음). 다음 프레임의 지난 자리로 넘긴다
@@ -271,12 +231,11 @@ AFRAME.registerComponent('robot-mvp', {
     this.el.emit('drag-move', { tcpPosition: this.tcpPosition.clone(), tcpMatrix: this.tcpMatrix(), handPosition: handPosition.clone() });
   },
 
-  // 끌기를 끝낸 순간. 손가락을 펴거나 손 추적이 끊기면 온다. 도구를 바꿔서 끝냈으면 cancelled가 true다.
-  // target-points는 cancelled가 아닌 끝만 시도 한 번으로 본다
-  endDrag(cancelled) {
+  // 끌기를 끝낸 순간. 세 손가락을 펴거나 손 추적이 끊기면 온다
+  endDrag() {
     this.draggingHand = null;
     this.setTcpMarkerLook(false);
-    this.el.emit('drag-end', { cancelled });
+    this.el.emit('drag-end');
   },
 
   // 끄는 동안에는 표시 공을 조금 키우고 더 밝게 한다.
@@ -311,7 +270,7 @@ AFRAME.registerComponent('robot-mvp', {
 
   // 책상 충돌에 쓰는 메시인지. joint2 아래 메시(위팔, 아래팔, 손목, 그리퍼와 손가락)를 쓴다. 받침 기둥은 원래 책상 위에 붙어 있어서 뺀다.
   // userData.deskCollision이 false인 메시(말단 표시 공, 집기 범위 상자)는 표시용이라 뺀다.
-  // 충돌을 잴 때는 traverseVisible로 보이는 메시만 돈다. DRAW 모드에서 숨긴 그리퍼는 빠지고 펜이 들어간다
+  // 충돌을 잴 때는 traverseVisible로 보이는 메시만 돈다
   isDeskCollider(node) {
     return node.isMesh && node.userData.deskCollision !== false;
   },

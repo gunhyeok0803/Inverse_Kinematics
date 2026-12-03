@@ -25,7 +25,6 @@ AFRAME.registerComponent('grasp', {
     robot: { type: 'selector' },   // 로봇 엔티티. 모델의 tcp 노드가 말단이다
     gripper: { type: 'selector' }, // 그리퍼 엔티티. gripper-closing을 보낸다
     object: { type: 'selector' },  // 집을 물체(a-box)
-    enabled: { default: true },    // false면(DRAW 모드, 펜 도구) 판정하지 않고 손가락 사이 범위 상자도 숨긴다
   },
 
   init() {
@@ -44,10 +43,6 @@ AFRAME.registerComponent('grasp', {
       this.data.gripper.addEventListener('gripper-opening', this.onOpening);
     }
     if (this.data.robot) this.data.robot.addEventListener('drag-move', this.onDragMove);
-  },
-
-  update() {
-    if (this.regionBox) this.regionBox.visible = this.data.enabled;
   },
 
   remove() {
@@ -87,14 +82,13 @@ AFRAME.registerComponent('grasp', {
     );
     this.regionBox.position.set((region.x.min + region.x.max) / 2, (region.y.min + region.y.max) / 2, (region.z.min + region.z.max) / 2);
     this.regionBox.userData.deskCollision = false; // 표시용이라 robot-mvp의 책상 충돌에서 뺀다
-    this.regionBox.visible = this.data.enabled;
     tcp.add(this.regionBox);
   },
 
   // 그리퍼가 닫히기 시작한 순간
   check() {
     const tcp = this.tcpNode();
-    if (!tcp || !this.data.enabled) return;
+    if (!tcp) return;
     tcp.updateWorldMatrix(true, false);
     const tcpInScene = rowsFromMatrix4(tcp.matrixWorld);
     const objectCenter = this.data.object.object3D.getWorldPosition(new THREE.Vector3());

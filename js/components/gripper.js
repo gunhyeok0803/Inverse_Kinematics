@@ -15,6 +15,8 @@ import * as THREE from 'three';
 // gripper-open, gripper-close 이벤트를 받아도 손가락을 움직이고 다 움직이면 gripper-opened, gripper-closed를 보낸다.
 // 집기(grasp)가 물체를 집으면 gripper-close-to로 물체 폭을 알려 준다. 그러면 두 패드 사이가 그 폭이 될 때까지만 닫혀서
 // 손가락이 물체를 뚫지 않는다.
+// active가 false면(DRAW 모드, 펜 도구로 바꿈) 그리퍼를 열어 잡은 물체를 놓고 숨기며 핀치를 듣지 않는다.
+// 다시 true가 되면 보이고 말단(tcp 노드)을 닫힌 두 패드 사이로 되돌린다.
 const FLANGE_FACE = 0.1135;      // joint6 노드에서 플랜지 면까지 (m, 심포니 5 도면)
 const CLOSED_ANGLE = 0.8;        // 다 닫혔을 때 너클 각도 (rad, ROS 모델 관절 범위 0~0.8)
 const FULL_STROKE = 0.085;       // 다 열렸을 때 두 패드 사이 거리 (m, 2F-85 사양)
@@ -27,6 +29,7 @@ AFRAME.registerComponent('gripper', {
     right: { type: 'selector' },  // 오른손 엔티티
     mode: { default: 'toggle', oneOf: ['toggle', 'hold'] }, // toggle은 핀치마다 바뀜, hold는 핀치하는 동안만 닫힘
     speed: { default: 0.15 },     // 손가락 끝이 닫히는 속도 (m/s). 2F-85 사양 20~150 mm/s 중 가장 빠른 값
+    active: { default: true },    // false면 숨기고 핀치를 듣지 않는다(DRAW 모드의 펜 도구)
   },
 
   init() {
@@ -50,10 +53,12 @@ AFRAME.registerComponent('gripper', {
 
     // 엄지와 검지 핀치. toggle은 핀치를 시작할 때만 보고 hold는 시작에 닫고 끝에 연다
     this.onPinchStart = () => {
+      if (!this.data.active) return;
       if (this.data.mode === 'hold') this.moveTo(CLOSED_ANGLE);
       else this.moveTo(this.targetAngle === 0 ? CLOSED_ANGLE : 0);
     };
     this.onPinchEnd = () => {
+      if (!this.data.active) return;
       if (this.data.mode === 'hold') this.moveTo(0);
     };
     for (const handEl of [this.data.left, this.data.right]) {
@@ -92,8 +97,11 @@ AFRAME.registerComponent('gripper', {
     gripperModel.position.set(FLANGE_FACE, 0, 0);
     gripperModel.rotation.set(0, 0, 0);
 
-    // 말단을 닫힌 두 패드 사이 가운데로 옮긴다
-    tcp.position.set(FLANGE_FACE + gripperTcp.position.x, 0, 0);
+    // 말단을 닫힌 두 패드 사이 가운데로 옮긴다. 펜에서 그리퍼로 돌아올 때도 쓰려고 값을 둔다
+    this.gripperModel = gripperModel;
+    this.tcp = tcp;
+    this.tcpOffset = FLANGE_FACE + gripperTcp.position.x;
+    tcp.position.set(this.tcpOffset, 0, 0);
 
     this.fingerParts = [['left', 1], ['right', -1]].map(([side, sign]) => ({
       sign,
@@ -108,6 +116,25 @@ AFRAME.registerComponent('gripper', {
     this.attached = true;
     this.setAngle(startAngle);
     this.el.emit('gripper-attached', { tcpOffset: tcp.position.x });
+    if (!this.data.active) this.applyActive();
+  },
+
+  update(oldData) {
+    if (!this.attached) return;
+    if (oldData.active !== undefined && oldData.active !== this.data.active) this.applyActive();
+  },
+
+  // active대로 그리퍼를 보이거나 숨긴다. 숨길 때는 열어서 잡은 물체를 놓는다(gripper-opening을 받은 집기가 놓음).
+  // 숨긴 동안 움직이지 않게 손가락은 바로 다 연 자리에 둔다. 보일 때는 말단을 두 패드 사이로 되돌린다
+  applyActive() {
+    if (this.data.active) {
+      this.gripperModel.visible = true;
+      this.tcp.position.set(this.tcpOffset, 0, 0);
+      return;
+    }
+    this.moveTo(0);
+    this.setAngle(0);
+    this.gripperModel.visible = false;
   },
 
   // 너클 각도마다 두 패드 사이 거리를 모델에서 재어 표로 만든다. 각도와 거리가 비례하지 않아서 표에서 찾는다.

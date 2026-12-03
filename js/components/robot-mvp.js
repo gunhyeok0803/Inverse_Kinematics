@@ -168,6 +168,17 @@ AFRAME.registerComponent('robot-mvp', {
       this.setTcpMarkerLook(false);
       this.el.emit('drag-end');
     };
+    // 도구를 바꾼 순간(pen-tool이 보냄). 말단이 새 도구 끝으로 옮겨져 끌기를 시작한 순간의 말단 위치가 맞지 않게 되므로
+    // 끄는 중이면 끌기를 끝낸다. 다시 쥐면 새 말단에서 시작한다. 펜일 때는 펜 끝이 말단을 보여 주므로 말단 공을 숨긴다
+    this.onToolChange = (evt) => {
+      if (this.draggingHand) {
+        this.draggingHand = null;
+        this.setTcpMarkerLook(false);
+        this.el.emit('drag-end');
+      }
+      if (this.tcpMarker) this.tcpMarker.visible = evt.detail.tool !== 'pen';
+    };
+    this.el.addEventListener('tool-change', this.onToolChange);
     for (const handEl of [this.data.left, this.data.right]) {
       if (!handEl) continue;
       handEl.addEventListener('gripstarted', this.onGripStart);
@@ -195,6 +206,7 @@ AFRAME.registerComponent('robot-mvp', {
 
   remove() {
     this.el.removeEventListener('model-loaded', this.onLoaded);
+    this.el.removeEventListener('tool-change', this.onToolChange);
     for (const handEl of [this.data.left, this.data.right]) {
       if (!handEl) continue;
       handEl.removeEventListener('gripstarted', this.onGripStart);
@@ -261,7 +273,8 @@ AFRAME.registerComponent('robot-mvp', {
   },
 
   // 책상 충돌에 쓰는 메시인지. joint2 아래 메시(위팔, 아래팔, 손목, 그리퍼와 손가락)를 쓴다. 받침 기둥은 원래 책상 위에 붙어 있어서 뺀다.
-  // userData.deskCollision이 false인 메시(말단 표시 공, 집기 범위 상자)는 표시용이라 뺀다
+  // userData.deskCollision이 false인 메시(말단 표시 공, 집기 범위 상자)는 표시용이라 뺀다.
+  // 충돌을 잴 때는 traverseVisible로 보이는 메시만 돈다. DRAW 모드에서 숨긴 그리퍼는 빠지고 펜이 들어간다
   isDeskCollider(node) {
     return node.isMesh && node.userData.deskCollision !== false;
   },
@@ -309,7 +322,7 @@ AFRAME.registerComponent('robot-mvp', {
   lowestPoint() {
     this.joints[0].updateMatrixWorld(true); // 그리퍼 손가락이 이번 프레임에 움직였어도 최신 자리로 본다
     let lowest = Infinity;
-    this.joints[1].traverse((node) => {
+    this.joints[1].traverseVisible((node) => {
       if (!this.isDeskCollider(node)) return;
       const m = node.matrixWorld.elements;
       // 경계 구 바닥이 지금까지 찾은 가장 낮은 점보다 높으면 이 메시에 더 낮은 점은 없다
@@ -385,7 +398,7 @@ AFRAME.registerComponent('robot-mvp', {
     let inside = false;
     let firstEntryFace = -1;     // 지난 자리에서 오며 가장 먼저 상자에 들어간 점이 지난 면. 그리퍼가 처음 부딪힌 면이다
     let firstEntryTime = Infinity;
-    this.joints[1].traverse((node) => {
+    this.joints[1].traverseVisible((node) => {
       if (!this.isDeskCollider(node)) return;
       // 메시 기준 점을 상자 기준으로 바로 바꾸는 행렬 = 상자 장면 행렬의 역행렬 × 메시 장면 행렬
       let meshInBox = this.currentMeshInBox.get(node);

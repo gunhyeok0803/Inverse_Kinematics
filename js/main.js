@@ -21,4 +21,6 @@ import './components/gripper.js';
 import './components/hand-grip.js';
 import './components/grasp.js';
 import './components/gravity.js';
+import './components/pen-tool.js';
+import './components/target-points.js';
 import './components/fk-axes.js';

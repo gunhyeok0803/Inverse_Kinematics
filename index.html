@@ -49,6 +49,9 @@
                mode: toggle로 바꾸면 붙일 때마다 닫힘과 열림이 바뀐다.
                #robot 안에 두면 이 모델의 model-loaded가 #robot까지 올라가 robot-mvp가 한 번 더 모델을 읽으므로 옆에 둔다 -->
           <a-entity id="gripper" gltf-model="./assets/models/gripper-2f85.glb" gripper="robot: #robot; right: #rightHand; mode: hold"></a-entity>
+          <!-- 펜 도구. DRAW 모드에서 그리퍼 대신 joint6 플랜지 면에 다는 10 cm 펜이고 펜 끝이 말단이다(pen-tool).
+               그리퍼를 단 채 그리면 손가락 끝이 먼저 책상에 닿아 말단이 책상 면까지 못 내려가서 도구를 바꾼다. 처음에는 숨겨져 있다 -->
+          <a-entity id="pen" pen-tool="robot: #robot"></a-entity>
         </a-entity>
       </a-entity>
 
@@ -63,7 +66,7 @@
         <a-box width="0.40" height="0.03" depth="0.12" position="0 0.735 0" color="#D9DCE0"></a-box>
         <!-- 드로잉 버튼. 누를 때마다 말단 드로잉을 켜고 끈다(처음에는 꺼짐). 집기를 할 때 선이 같이 그려지면 헷갈려서 켰을 때만 그린다.
              켜면 자홍색 DRAW ON, 끄면 회색 DRAW OFF다 -->
-        <a-entity id="draw-button" press-button="left: #leftHand; label: DRAW OFF; color: #6C757D" draw-toggle="target: #drawing" position="-0.12 0.75 0"></a-entity>
+        <a-entity id="draw-button" press-button="left: #leftHand; label: DRAW OFF; color: #6C757D" draw-toggle="target: #drawing; gripper: #gripper; pen: #pen; grasp: #grasp; targets: #targets" position="-0.12 0.75 0"></a-entity>
         <!-- 기록 저장 버튼. 누르면 button-press를 보내고 drag-log가 받아 기록을 내려받는다. tcp-draw는 선을 모두 지운다 -->
         <a-entity id="save-button" press-button="left: #leftHand; label: SAVE" position="0 0.75 0"></a-entity>
         <!-- 디버그 버튼. 누를 때마다 손 확인 판을 보였다 숨겼다 한다. 시연 화면에 덜 띄도록 회색이다 -->
@@ -76,6 +79,9 @@
       <!-- 말단 드로잉. 원점에 두어 선의 좌표가 장면 좌표와 같다. 말단 위치는 #robot에서 받고 #save-button을 누르면 선을 모두 지운다.
            처음에는 꺼져 있고 #draw-button으로 켰을 때만 그린다 -->
       <a-entity id="drawing" tcp-draw="robot: #robot; button: #save-button; enabled: false"></a-entity>
+      <!-- 목표 점과 조작 오차. DRAW 모드에서 책상에 목표 점 다섯 개를 표시하고 펜 끝과 지금 목표 사이 거리(mm)를 점 위에 띄운다.
+           오른손 핀치로 그 순간 거리를 기록하고 다음 점으로 넘어가며 #save-button을 누르면 target-errors CSV를 내려받는다 -->
+      <a-entity id="targets" target-points="robot: #robot; desk: #desk; hand: #rightHand; button: #save-button"></a-entity>
       <!-- 손과 말단 위치 기록. 위치는 #robot에서 받고 #save-button을 누르면 내려받는다 -->
       <a-entity id="log" drag-log="robot: #robot; button: #save-button"></a-entity>
       <!-- 역행렬 확인용 물체. 한 변 6 cm 파란 상자를 책상 윗면 위, 말단 시작 위치 아래에서 5 cm 사용자 쪽에 둔다.

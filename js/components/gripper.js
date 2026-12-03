@@ -101,9 +101,12 @@ AFRAME.registerComponent('gripper', {
       innerKnuckle: gripperModel.getObjectByName(`${side}_inner_knuckle`),
       fingerTip: gripperModel.getObjectByName(`${side}_finger_tip`),
     }));
+    // 거리 표를 재면서 손가락을 0~0.8 rad로 돌리므로 재기 전 각도를 두었다가 되돌린다.
+    // 되돌리지 않으면 닫힌 채 시작하고, 화면 뒤 탭에서는 tick이 돌지 않아 그대로 닫혀 있었다(12/03 고침)
+    const startAngle = this.angle;
     this.gapTable = this.measureGaps(gripperModel);
     this.attached = true;
-    this.setAngle(this.angle);
+    this.setAngle(startAngle);
     this.el.emit('gripper-attached', { tcpOffset: tcp.position.x });
   },
 

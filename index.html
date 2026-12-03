@@ -80,8 +80,10 @@
       <a-entity id="log" drag-log="robot: #robot; button: #save-button"></a-entity>
       <!-- 역행렬 확인용 물체. 한 변 6 cm 파란 상자를 책상 윗면 위, 말단 시작 위치 아래에서 5 cm 사용자 쪽에 둔다.
            #cube-ghost는 끌기를 시작한 순간 말단 기준 상자 위치를 기억해서 끄는 동안 말단을 따라 그 자리에 뜨는 반투명 복사본이다.
-           장면 원점 바로 아래에 두어 위치가 장면 좌표와 같다 -->
-      <a-box id="cube" width="0.06" height="0.06" depth="0.06" color="#3A7BD5" position="0.116 0.78 -0.62"></a-box>
+           장면 원점 바로 아래에 두어 위치가 장면 좌표와 같다.
+           gravity는 #grasp가 놓은 상자를 떨어뜨려 책상(중심이 책상 밖이면 바닥)에 놓고, 기울어 닿으면 가장 아래를 보는 면으로 넘어뜨린다 -->
+      <a-box id="cube" width="0.06" height="0.06" depth="0.06" color="#3A7BD5" position="0.116 0.78 -0.62"
+             gravity="desk: #desk; grasp: #grasp"></a-box>
       <a-box id="cube-ghost" width="0.06" height="0.06" depth="0.06" material="color: #3A7BD5; opacity: 0.35; transparent: true"
              ghost-copy="robot: #robot; object: #cube"></a-box>
       <!-- 집기. 그리퍼가 닫히기 시작하는 순간 #cube가 두 손가락 사이에 있는지 판정한다. 말단의 반투명 초록 상자가 손가락 사이 범위다.

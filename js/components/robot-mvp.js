@@ -1,5 +1,6 @@
 import AFRAME from 'aframe';
 import * as THREE from 'three';
+import { ConvexHull } from 'three/addons/math/ConvexHull.js';
 import { pushOutOfCapsule } from '../lib/capsule.js';
 import { solveLinearSystem } from '../lib/linear-solve.js';
 
@@ -11,6 +12,9 @@ import { solveLinearSystem } from '../lib/linear-solve.js';
 // IK는 말단 위치와 방향을 함께 맞추는 감쇠 최소제곱(DLS)이고 joint1~joint6을 모두 돌린다(12/01, 그 전에는 위치만 맞추는 CCD).
 // 손목 위치와 방향은 reference space 기준이다. #rig가 원점에 있어서 장면 좌표와 같다고 본다.
 // IK에 넘기기 전에 목표점을 책상 위, 로봇 몸 밖으로 옮긴다. 그래서 말단이 책상이나 로봇 몸을 뚫고 지나가지 않는다.
+// IK를 푼 뒤에는 위팔부터 그리퍼 손가락까지의 메시 정점과 잡은 물체 꼭짓점 중 가장 낮은 점을 찾는다(책상 충돌, 12/03).
+// 그 점이 책상 윗면보다 낮으면 그만큼 목표점을 올려 다시 푼다. 그래서 그리퍼를 기울이거나 상자를 잡아도 책상을 뚫지 않는다.
+// 물리 엔진 충돌이 아니라 목표점을 옮기는 방식이라 손이 책상 아래로 내려가도 팔은 책상 위에 멈춰 있다.
 const JOINT_AXES = { 1: 'y', 2: 'x', 3: 'x', 4: 'x', 5: 'y', 6: 'x' };
 const AXIS_VECTORS = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
 // 관절 회전 범위. 심포니 5 도면 사양대로 joint3만 ±160°이고 나머지는 ±360°다
@@ -22,8 +26,9 @@ const JOINT_LIMITS = {
   5: THREE.MathUtils.degToRad(360),
   6: THREE.MathUtils.degToRad(360),
 };
-const DESK_CLEARANCE = 0.03; // 말단이 책상 윗면에서 이만큼 위로만 가게 한다 (m)
+const DESK_CLEARANCE = 0.001; // 팔, 그리퍼, 잡은 물체의 가장 낮은 점이 책상 윗면에서 이만큼 위로만 가게 한다 (m). IK 오차 0.1 mm보다 넉넉하게 잡았다
 const BODY_CLEARANCE = 0.02; // 말단이 로봇 몸 캡슐 표면에서 이만큼 떨어지게 한다 (m)
+const MAX_PASSES = 4;        // 목표점 옮기기와 IK 풀기를 되풀이하는 최대 횟수. 보통 두 번이면 책상 위에 멈춘다
 
 // DLS IK 설정
 const ROTATION_WEIGHT = 0.1;   // 방향 오차 1 rad를 위치 오차 0.1 m처럼 본다. 단위가 다른 위치와 방향을 한 식에 넣으려고 곱한다
@@ -47,7 +52,8 @@ AFRAME.registerComponent('robot-mvp', {
   schema: {
     left: { type: 'selector' },    // 왼손 엔티티
     right: { type: 'selector' },   // 오른손 엔티티
-    desk: { type: 'selector' },    // 책상 엔티티. 말단이 책상을 뚫지 않게 높이를 읽는다
+    desk: { type: 'selector' },    // 책상 엔티티. 팔과 그리퍼가 책상을 뚫지 않게 높이를 읽는다
+    grasp: { type: 'selector' },   // 집기 엔티티. 잡은 물체도 책상을 뚫지 않게 본다
     iterations: { default: 20 },   // 한 번 움직일 때 DLS 반복 횟수의 최대값. 오차가 기준보다 작아지면 먼저 멈춘다
   },
 
@@ -61,6 +67,7 @@ AFRAME.registerComponent('robot-mvp', {
     this.dragStartWristInverse = new THREE.Quaternion();   // 끌기를 시작한 순간 손목 방향의 역회전
     this.target = new THREE.Vector3();                     // IK에 넘기는 말단 목표 위치
     this.targetRotation = new THREE.Quaternion();          // IK에 넘기는 말단 목표 방향
+    this.carriedCorners = null;                            // 잡은 물체 꼭짓점 여덟 개의 말단 기준 좌표. 잡고 있지 않으면 null
 
     // 계산용 그릇
     this.tcpPosition = new THREE.Vector3();
@@ -74,6 +81,7 @@ AFRAME.registerComponent('robot-mvp', {
     this.rotationError = new THREE.Vector3();
     this.errorRotation = new THREE.Quaternion();
     this.wristTurn = new THREE.Quaternion();
+    this.cornerPoint = new THREE.Vector3();
 
     this.onLoaded = () => this.setupModel();
     this.el.addEventListener('model-loaded', this.onLoaded);
@@ -101,11 +109,15 @@ AFRAME.registerComponent('robot-mvp', {
       this.wristTurn.multiplyQuaternions(evt.detail.rotation, this.dragStartWristInverse);
       this.targetRotation.multiplyQuaternions(this.wristTurn, this.dragStartTcpRotation);
       // 목표점을 로봇 몸 밖, 책상 위로 옮긴 뒤 IK를 푼다.
-      // IK를 풀면 팔이 움직여 몸 캡슐 자리도 바뀌므로 바뀐 자리로 한 번 더 한다
-      for (let pass = 0; pass < 2; pass++) {
+      // 풀고 나서 가장 낮은 점이 책상 윗면 아래면 모자란 높이만큼 목표점을 올려 다음 바퀴에 다시 푼다.
+      // IK를 풀면 팔이 움직여 몸 캡슐 자리도 바뀌므로 책상을 안 뚫어도 바뀐 자리로 한 번은 더 한다
+      for (let pass = 0; pass < MAX_PASSES; pass++) {
         this.keepTargetOutsideBody(this.target);
-        this.target.y = Math.max(this.target.y, this.minTargetHeight());
+        this.target.y = Math.max(this.target.y, this.deskTop() + DESK_CLEARANCE);
         this.solve(this.target, this.targetRotation);
+        const lift = this.deskTop() + DESK_CLEARANCE - this.lowestPoint();
+        if (lift > 0) this.target.y += lift;
+        else if (pass > 0) break;
       }
       // IK가 끝난 뒤 말단이 실제로 간 위치와 장면 행렬, 이번 프레임의 손목 위치를 알린다.
       // 목표에 못 닿으면 말단은 목표와 다를 수 있다
@@ -125,6 +137,15 @@ AFRAME.registerComponent('robot-mvp', {
       handEl.addEventListener('gripmoved', this.onGripMove);
       handEl.addEventListener('gripended', this.onGripEnd);
     }
+
+    // 집기가 물체를 잡은 순간 물체 꼭짓점을 말단 기준 좌표로 바꿔 둔다. 잡은 물체는 말단과 함께 움직이므로
+    // IK를 푼 뒤 지금 말단 행렬을 곱하면 물체가 놓일 자리를 알 수 있다(grasp의 follow와 같은 계산)
+    this.onGraspStart = () => this.rememberCarriedCorners();
+    this.onGraspEnd = () => { this.carriedCorners = null; };
+    if (this.data.grasp) {
+      this.data.grasp.addEventListener('grasp-start', this.onGraspStart);
+      this.data.grasp.addEventListener('grasp-end', this.onGraspEnd);
+    }
   },
 
   remove() {
@@ -134,6 +155,10 @@ AFRAME.registerComponent('robot-mvp', {
       handEl.removeEventListener('gripstarted', this.onGripStart);
       handEl.removeEventListener('gripmoved', this.onGripMove);
       handEl.removeEventListener('gripended', this.onGripEnd);
+    }
+    if (this.data.grasp) {
+      this.data.grasp.removeEventListener('grasp-start', this.onGraspStart);
+      this.data.grasp.removeEventListener('grasp-end', this.onGraspEnd);
     }
     if (this.tcpMarker && this.tcpMarker.parent) this.tcpMarker.parent.remove(this.tcpMarker);
   },
@@ -156,6 +181,7 @@ AFRAME.registerComponent('robot-mvp', {
       new THREE.SphereGeometry(0.012, 20, 12),
       new THREE.MeshStandardMaterial({ color: '#FF8A3D', roughness: 0.5 })
     );
+    this.tcpMarker.userData.deskCollision = false; // 표시용이라 책상 충돌에서 뺀다
     this.tcp.add(this.tcpMarker);
   },
 
@@ -172,11 +198,96 @@ AFRAME.registerComponent('robot-mvp', {
     return this.tcp.matrixWorld.clone();
   },
 
-  // 말단이 책상을 뚫지 않도록 목표점 높이의 아래 한계를 정한다.
-  minTargetHeight() {
+  // 책상 윗면의 장면 높이. 책상 엔티티가 바닥(y 0)에 서 있어서 desk의 height가 곧 윗면 높이다.
+  deskTop() {
     const desk = this.data.desk;
-    const deskHeight = desk && desk.components.desk ? desk.components.desk.data.height : 0;
-    return deskHeight + DESK_CLEARANCE;
+    return desk && desk.components.desk ? desk.components.desk.data.height : 0;
+  },
+
+  // 손이 쉬는 동안 책상 충돌에 쓸 메시의 볼록 껍질 정점을 한 프레임에 메시 하나씩 미리 구해 둔다.
+  // 처음 쥘 때 한꺼번에 구하면 PC에서도 0.2초쯤 멈칫해서 나눠서 한다
+  tick() {
+    if (this.draggingHand || !this.joints) return;
+    let pending = null;
+    this.joints[1].traverse((node) => {
+      if (!pending && this.isDeskCollider(node) && !node.userData.deskPoints) pending = node;
+    });
+    if (pending) this.deskPoints(pending);
+  },
+
+  // 책상 충돌에 쓰는 메시인지. joint2 아래 메시(위팔, 아래팔, 손목, 그리퍼와 손가락)를 쓴다. 받침 기둥은 원래 책상 위에 붙어 있어서 뺀다.
+  // userData.deskCollision이 false인 메시(말단 표시 공, 집기 범위 상자)는 표시용이라 뺀다
+  isDeskCollider(node) {
+    return node.isMesh && node.userData.deskCollision !== false;
+  },
+
+  // 메시 정점 중 볼록 껍질 꼭짓점만 메시 기준 좌표로 돌려준다. 메시가 어떻게 돌아도 가장 낮은 점은 볼록 껍질 꼭짓점이라서
+  // 이것만 봐도 결과가 같다. 정점 약 53000개가 8600개로 준다. 한 번 구하면 userData.deskPoints에 둔다
+  deskPoints(node) {
+    if (!node.userData.deskPoints) {
+      const positions = node.geometry.attributes.position;
+      const points = [];
+      for (let i = 0; i < positions.count; i++) points.push(new THREE.Vector3().fromBufferAttribute(positions, i));
+      const hullPoints = new Set();
+      try {
+        const hull = new ConvexHull().setFromPoints(points);
+        for (const face of hull.faces) {
+          let edge = face.edge;
+          do {
+            hullPoints.add(edge.head().point);
+            edge = edge.next;
+          } while (edge !== face.edge);
+        }
+      } catch (error) {
+        hullPoints.clear(); // 정점이 한 평면에 있으면 껍질을 못 만든다. 그때는 아래에서 정점을 모두 쓴다
+      }
+      node.userData.deskPoints = hullPoints.size > 0 ? [...hullPoints] : points;
+    }
+    return node.userData.deskPoints;
+  },
+
+  // 팔과 그리퍼, 잡은 물체에서 가장 낮은 점의 장면 높이.
+  // 높이만 필요해서 점에 장면 행렬의 둘째 행만 곱한다. three.js 행렬은 세로줄 순서로 저장해서 둘째 행이 1, 5, 9, 13번 칸이다
+  lowestPoint() {
+    this.joints[0].updateMatrixWorld(true); // 그리퍼 손가락이 이번 프레임에 움직였어도 최신 자리로 본다
+    let lowest = Infinity;
+    this.joints[1].traverse((node) => {
+      if (!this.isDeskCollider(node)) return;
+      const m = node.matrixWorld.elements;
+      for (const point of this.deskPoints(node)) {
+        const y = m[1] * point.x + m[5] * point.y + m[9] * point.z + m[13];
+        if (y < lowest) lowest = y;
+      }
+    });
+    if (this.carriedCorners) {
+      this.tcp.updateWorldMatrix(true, false);
+      for (const corner of this.carriedCorners) {
+        const y = this.cornerPoint.copy(corner).applyMatrix4(this.tcp.matrixWorld).y;
+        if (y < lowest) lowest = y;
+      }
+    }
+    return lowest;
+  },
+
+  // 잡은 물체 꼭짓점 여덟 개를 말단 기준 좌표로 바꿔 carriedCorners에 넣는다.
+  // 꼭짓점은 물체 메시의 경계 상자에서 얻는다. 상자 물체라 경계 상자 꼭짓점이 곧 물체 꼭짓점이다
+  rememberCarriedCorners() {
+    const object = this.data.grasp.components.grasp.data.object;
+    const mesh = object && object.getObject3D('mesh');
+    if (!mesh || !this.tcp) return;
+    mesh.geometry.computeBoundingBox();
+    const box = mesh.geometry.boundingBox;
+    mesh.updateWorldMatrix(true, false);
+    this.tcp.updateWorldMatrix(true, false);
+    const sceneToTcp = this.tcp.matrixWorld.clone().invert();
+    this.carriedCorners = [];
+    for (const x of [box.min.x, box.max.x]) {
+      for (const y of [box.min.y, box.max.y]) {
+        for (const z of [box.min.z, box.max.z]) {
+          this.carriedCorners.push(new THREE.Vector3(x, y, z).applyMatrix4(mesh.matrixWorld).applyMatrix4(sceneToTcp));
+        }
+      }
+    }
   },
 
   // 목표점이 로봇 몸 캡슐 안이면 캡슐 표면 밖(BODY_CLEARANCE만큼 더)으로 밀어낸다. target을 직접 바꾼다.

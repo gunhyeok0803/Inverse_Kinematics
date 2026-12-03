@@ -81,6 +81,7 @@ AFRAME.registerComponent('grasp', {
       new THREE.MeshBasicMaterial({ color: '#2BB673', transparent: true, opacity: 0.18, depthWrite: false })
     );
     this.regionBox.position.set((region.x.min + region.x.max) / 2, (region.y.min + region.y.max) / 2, (region.z.min + region.z.max) / 2);
+    this.regionBox.userData.deskCollision = false; // 표시용이라 robot-mvp의 책상 충돌에서 뺀다
     tcp.add(this.regionBox);
   },
 

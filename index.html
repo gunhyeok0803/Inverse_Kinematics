@@ -38,10 +38,11 @@
                joint2 + joint3 + joint4 = 90이라 말단이 수직이고, 말단이 받침에서 약 0.6 m 떨어져 그 주변에 팔이 없다.
                robot-mvp는 오른손 세 손가락(중지, 약지, 새끼)을 쥐는 동안 손목이 움직이고 돈 만큼 말단 위치와 방향이 따라오게 하는 AI MVP다(쥐기는 클러치).
                왼손은 조작대 버튼을 맡아서 robot-mvp에 넘기지 않는다(12/03). 주황 공은 말단 자리 표시다.
+               robot-mvp는 IK를 푼 뒤 팔, 그리퍼, #grasp가 잡은 상자의 가장 낮은 점이 책상 윗면보다 1 mm 위에 있게 목표를 올린다(책상 충돌).
                joint-axes는 관절마다 좌표축을 띄우고 말단 아래에 장면 좌표를 띄운다.
                fk-axes는 FK(js/lib/fk.js)로 구한 말단 자리에 더 긴 좌표축을 띄운다. 모델 말단 좌표축과 겹치면 FK가 맞다 -->
           <a-entity id="robot" gltf-model="./assets/models/symphony-5-drawing.glb" rotation="0 70 0" robot-pose="joint1: -9; joint2: 18; joint3: 99; joint4: -27; joint5: -90"
-                    robot-mvp="right: #rightHand; desk: #desk" joint-axes="size: 0.08" fk-axes="size: 0.15"></a-entity>
+                    robot-mvp="right: #rightHand; desk: #desk; grasp: #grasp" joint-axes="size: 0.08" fk-axes="size: 0.15"></a-entity>
           <!-- 임시 그리퍼. PickNik ros2_robotiq_gripper의 Robotiq 2F-85 메시로 만든 모델(tools/build_gripper_2f85.py)이고 연결판이 들어 있다.
                gripper가 모델을 #robot의 joint6 플랜지 면으로 옮겨 붙이고 말단(tcp)을 닫힌 두 패드 사이 가운데로 옮긴다.
                그래서 이 엔티티의 위치는 쓰지 않는다. 오른손 엄지와 검지 핀치를 할 때마다 닫힘과 열림이 바뀐다(mode: hold면 핀치하는 동안만 닫힘).
@@ -50,21 +51,22 @@
         </a-entity>
       </a-entity>
 
-      <!-- 왼쪽 조작대. 책상 왼쪽 앞 밖에 세운 받침이고 사용자에게서 0.45 m다(Meta 권장 누르는 거리 42~46 cm).
-           책상 위 버튼이 로봇과 상자 주변에서 거슬려서 12/03에 책상 밖으로 옮겼다. 사용자를 보도록 y축으로 63도 돌렸다.
-           버튼은 왼손 검지로만 누른다. 오른손은 로봇(쥐기)과 그리퍼(핀치)만 맡는다.
+      <!-- 왼쪽 조작대. 사용자 바로 왼쪽 0.55 m에 책상과 직각으로 세운 받침이다.
+           책상 위 버튼이 로봇과 상자 주변에서 거슬려서 12/03에 책상 밖으로 옮겼고 정면 시야에서도 빼려고 옆으로 돌렸다.
+           y축으로 90도 돌려 버튼 줄이 앞뒤로 놓이고 사용자 쪽을 본다. 앞을 볼 때는 안 보이고 왼쪽으로 돌아서 누른다.
+           윗면은 책상과 같은 0.75 m다. 버튼은 왼손 검지로만 누른다. 오른손은 로봇(쥐기)과 그리퍼(핀치)만 맡는다.
            검지로 가리키면 중지, 약지, 새끼가 접혀 쥐기가 되는데 왼손 쥐기는 로봇이 듣지 않아서 누르는 동안 로봇이 움직이지 않는다.
-           받침 윗면 높이 0.95 m는 Quest에서 써 보고 맞춘다 -->
-      <a-entity id="button-stand" position="-0.40 0 -0.20" rotation="0 63 0">
-        <a-box width="0.04" height="0.92" depth="0.04" position="0 0.46 0" color="#33383E"></a-box>
-        <a-box width="0.40" height="0.03" depth="0.12" position="0 0.935 0" color="#D9DCE0"></a-box>
+           거리 0.55 m는 Quest에서 써 보고 맞춘다 -->
+      <a-entity id="button-stand" position="-0.55 0 -0.05" rotation="0 90 0">
+        <a-box width="0.04" height="0.72" depth="0.04" position="0 0.36 0" color="#33383E"></a-box>
+        <a-box width="0.40" height="0.03" depth="0.12" position="0 0.735 0" color="#D9DCE0"></a-box>
         <!-- 드로잉 버튼. 누를 때마다 말단 드로잉을 켜고 끈다(처음에는 꺼짐). 집기를 할 때 선이 같이 그려지면 헷갈려서 켰을 때만 그린다.
              켜면 자홍색 DRAW ON, 끄면 회색 DRAW OFF다 -->
-        <a-entity id="draw-button" press-button="left: #leftHand; label: DRAW OFF; color: #6C757D" draw-toggle="target: #drawing" position="-0.12 0.95 0"></a-entity>
+        <a-entity id="draw-button" press-button="left: #leftHand; label: DRAW OFF; color: #6C757D" draw-toggle="target: #drawing" position="-0.12 0.75 0"></a-entity>
         <!-- 기록 저장 버튼. 누르면 button-press를 보내고 drag-log가 받아 기록을 내려받는다. tcp-draw는 선을 모두 지운다 -->
-        <a-entity id="save-button" press-button="left: #leftHand; label: SAVE" position="0 0.95 0"></a-entity>
+        <a-entity id="save-button" press-button="left: #leftHand; label: SAVE" position="0 0.75 0"></a-entity>
         <!-- 디버그 버튼. 누를 때마다 손 확인 판을 보였다 숨겼다 한다. 시연 화면에 덜 띄도록 회색이다 -->
-        <a-entity id="debug-button" press-button="left: #leftHand; label: DEBUG; color: #6C757D" visible-toggle="target: #hand-info" position="0.12 0.95 0"></a-entity>
+        <a-entity id="debug-button" press-button="left: #leftHand; label: DEBUG; color: #6C757D" visible-toggle="target: #hand-info" position="0.12 0.75 0"></a-entity>
       </a-entity>
 
       <!-- 손 확인 판. 책상 오른쪽에서 사용자 쪽을 본다. 시연할 때 눈이 분산되지 않도록 처음에는 숨겨 두고 #debug-button으로 띄운다.

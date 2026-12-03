@@ -45,9 +45,10 @@
                     robot-mvp="right: #rightHand; desk: #desk; grasp: #grasp" joint-axes="size: 0.08" fk-axes="size: 0.15"></a-entity>
           <!-- 임시 그리퍼. PickNik ros2_robotiq_gripper의 Robotiq 2F-85 메시로 만든 모델(tools/build_gripper_2f85.py)이고 연결판이 들어 있다.
                gripper가 모델을 #robot의 joint6 플랜지 면으로 옮겨 붙이고 말단(tcp)을 닫힌 두 패드 사이 가운데로 옮긴다.
-               그래서 이 엔티티의 위치는 쓰지 않는다. 오른손 엄지와 검지 핀치를 할 때마다 닫힘과 열림이 바뀐다(mode: hold면 핀치하는 동안만 닫힘).
+               그래서 이 엔티티의 위치는 쓰지 않는다. 오른손 엄지와 검지를 붙이고 있는 동안만 닫히고 떼면 열린다(mode: hold, 12/03 사용자 결정).
+               mode: toggle로 바꾸면 붙일 때마다 닫힘과 열림이 바뀐다.
                #robot 안에 두면 이 모델의 model-loaded가 #robot까지 올라가 robot-mvp가 한 번 더 모델을 읽으므로 옆에 둔다 -->
-          <a-entity id="gripper" gltf-model="./assets/models/gripper-2f85.glb" gripper="robot: #robot; right: #rightHand"></a-entity>
+          <a-entity id="gripper" gltf-model="./assets/models/gripper-2f85.glb" gripper="robot: #robot; right: #rightHand; mode: hold"></a-entity>
         </a-entity>
       </a-entity>
 

@@ -39,7 +39,7 @@ Quest의 WebXR은 https에서만 열리므로 Quest에서는 데모 주소를 �
 index.html               importmap과 장면
 js/main.js               aframe과 컴포넌트를 불러오는 진입점
 js/components/           A-Frame 컴포넌트, 파일 하나에 컴포넌트 하나
-js/lib/                  컴포넌트가 쓰는 계산 함수(벡터, 좌표 변환, 캡슐, 손가락 굽힘, 연립방정식)
+js/lib/                  컴포넌트가 쓰는 계산 함수(벡터, 좌표 변환, FK, 캡슐, 손가락 굽힘, 연립방정식)
 assets/models/           로봇과 그리퍼 모델(GLB)
 tools/                   모델을 다시 만드는 Python 스크립트(build_symphony5_drawing.py, build_gripper_2f85.py는 Blender에서 실행)
 ```
@@ -67,6 +67,7 @@ tools/                   모델을 다시 만드는 Python 스크립트(build_sy
 | visible-toggle | 버튼을 누를 때마다 정한 엔티티를 보였다 숨겼다 합니다. DEBUG 버튼이 손 확인 판에 씁니다 |
 | start-view | PC에서 처음 열 때 카메라가 내려다보는 각도를 정합니다 |
 | joint-axes | 로봇 관절마다 좌표축을 띄우고 말단 아래에 장면 좌표를 띄웁니다 |
+| fk-axes | 모델의 관절 각도로 FK(`js/lib/fk.js`)를 계산해 구한 말단 자리에 더 긴 좌표축을 띄웁니다. 모델 말단 좌표축과 겹치면 FK가 맞습니다 |
 | spin | 엔티티를 y축으로 돌립니다(확인용, 장면에서는 쓰지 않음) |
 
 ## 장면 배치

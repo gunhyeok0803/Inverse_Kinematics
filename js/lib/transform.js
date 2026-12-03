@@ -20,6 +20,22 @@ export function makeTransformY(angleDegrees, position) {
     [0, 0, 0, 1],
   ];
 }
+// 부모가 position에 있고 x축으로 angleDegrees도 돌았을 때의 4x4 변환 행렬을 만든다.
+// 왼쪽 위 3x3은 x축 회전이고 마지막 열은 부모 위치다. position은 x, y, z를 가진 객체다.
+export function makeTransformX(angleDegrees, position) {
+  // 1단계: 각도를 라디안으로 바꾸고 cos, sin을 구함
+  const angleRad = (angleDegrees * Math.PI) / 180;
+  const cos = Math.cos(angleRad);
+  const sin = Math.sin(angleRad);
+  // 2단계: 4x4 행렬을 행마다 배열 하나로 만들어 돌려줌
+  //        [1, 0, 0, x], [0, cos, -sin, y], [0, sin, cos, z], [0, 0, 0, 1]
+  return [
+    [1, 0, 0, position.x],
+    [0, cos, -sin, position.y],
+    [0, sin, cos, position.z],
+    [0, 0, 0, 1],
+  ];
+}
 
 // 4x4 행렬 matrix에 점 point를 곱해 변환된 점을 { x, y, z }로 돌려준다.
 // point는 x, y, z를 가진 객체이고 넷째 칸은 1로 본다.

@@ -37,9 +37,10 @@
                관절각은 robot-pose에서 정한다. 그리퍼가 바로 아래를 보고 말단은 그리퍼의 닫힌 두 패드 사이라 장면 높이 약 0.869 m다.
                joint2 + joint3 + joint4 = 90이라 말단이 수직이고, 말단이 받침에서 약 0.6 m 떨어져 그 주변에 팔이 없다.
                robot-mvp는 세 손가락(중지, 약지, 새끼)을 쥐는 동안 손목이 움직이고 돈 만큼 말단 위치와 방향이 따라오게 하는 AI MVP다(쥐기는 클러치). 주황 공은 말단 자리 표시다.
-               joint-axes는 관절마다 좌표축을 띄우고 말단 아래에 장면 좌표를 띄운다 -->
+               joint-axes는 관절마다 좌표축을 띄우고 말단 아래에 장면 좌표를 띄운다.
+               fk-axes는 FK(js/lib/fk.js)로 구한 말단 자리에 더 긴 좌표축을 띄운다. 모델 말단 좌표축과 겹치면 FK가 맞다 -->
           <a-entity id="robot" gltf-model="./assets/models/symphony-5-drawing.glb" rotation="0 70 0" robot-pose="joint1: -9; joint2: 18; joint3: 99; joint4: -27; joint5: -90"
-                    robot-mvp="left: #leftHand; right: #rightHand; desk: #desk" joint-axes="size: 0.08"></a-entity>
+                    robot-mvp="left: #leftHand; right: #rightHand; desk: #desk" joint-axes="size: 0.08" fk-axes="size: 0.15"></a-entity>
           <!-- 임시 그리퍼. PickNik ros2_robotiq_gripper의 Robotiq 2F-85 메시로 만든 모델(tools/build_gripper_2f85.py)이고 연결판이 들어 있다.
                gripper가 모델을 #robot의 joint6 플랜지 면으로 옮겨 붙이고 말단(tcp)을 닫힌 두 패드 사이 가운데로 옮긴다.
                그래서 이 엔티티의 위치는 쓰지 않는다. 엄지와 검지 핀치를 할 때마다 닫힘과 열림이 바뀐다(mode: hold면 핀치하는 동안만 닫힘).

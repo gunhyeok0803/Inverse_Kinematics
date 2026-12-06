@@ -95,9 +95,10 @@
         <a-entity camera position="0 1.6 0" look-controls wasd-controls start-view="pitch: -30"></a-entity>
         <!-- hand-grip은 중지, 약지, 새끼를 쥐었는지 보고 gripstarted, gripmoved, gripended를 보낸다. robot-mvp가 오른손 것만 받아 말단을 손목에 따라오게 한다.
              hand-tracking-controls의 오른손 핀치는 그리퍼를 여닫는다.
-             왼손 hand-grip은 손 확인 판의 쥐기 표시에만 쓴다 -->
+             왼손 hand-grip은 손 확인 판의 쥐기 표시에만 쓴다.
+             mouse-hand는 PC에서 마우스를 오른손 대신 쓴다: 오른쪽 버튼 끌기가 쥐기, 그 상태에서 휠이 앞뒤, G 키가 핀치(12/06) -->
         <a-entity id="leftHand" hand-tracking-controls="hand: left" hand-grip></a-entity>
-        <a-entity id="rightHand" hand-tracking-controls="hand: right" hand-grip></a-entity>
+        <a-entity id="rightHand" hand-tracking-controls="hand: right" hand-grip mouse-hand="robot: #robot"></a-entity>
       </a-entity>
     </a-scene>
   </body>

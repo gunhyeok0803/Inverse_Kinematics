@@ -49,6 +49,10 @@
                mode: toggle로 바꾸면 붙일 때마다 닫힘과 열림이 바뀐다.
                #robot 안에 두면 이 모델의 model-loaded가 #robot까지 올라가 robot-mvp가 한 번 더 모델을 읽으므로 옆에 둔다 -->
           <a-entity id="gripper" gltf-model="./assets/models/gripper-2f85.glb" gripper="robot: #robot; right: #rightHand; mode: hold"></a-entity>
+          <!-- 시뮬레이터 로봇(12/06). sim-link가 #robot의 관절 각도를 MuJoCo로 보내고 MuJoCo가 실제로 움직인 각도를 이 반투명 주황 로봇에 적용한다.
+               두 로봇이 어긋난 만큼이 시뮬레이터가 따라오는 지연이다. 시뮬레이터가 켜져 있지 않으면 숨어 있다.
+               #robot과 같은 자리, 같은 방향에 둔다. #robot 안에 두면 model-loaded가 #robot까지 올라가므로 옆에 둔다 -->
+          <a-entity id="sim-robot" gltf-model="./assets/models/symphony-5-drawing.glb" rotation="0 70 0" sim-link="robot: #robot"></a-entity>
         </a-entity>
       </a-entity>
 

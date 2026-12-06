@@ -1,0 +1,221 @@
+<?xml version="1.0"?>
+<!-- tools/make_symphony5_urdf.py로 만든 파일. 직접 고치지 말고 스크립트를 고친다. -->
+<robot name="symphony5">
+  <!-- MuJoCo가 URDF를 읽을 때 쓰는 설정(ROS는 무시함) -->
+  <mujoco>
+    <compiler meshdir="../meshes/" strippath="true" balanceinertia="true" discardvisual="true" fusestatic="false"/>
+  </mujoco>
+  <material name="body"><color rgba="0.118 0.125 0.137 1"/></material>
+  <material name="joint"><color rgba="0.165 0.176 0.192 1"/></material>
+  <material name="ring"><color rgba="0.769 0.784 0.800 1"/></material>
+  <material name="tool"><color rgba="0.925 0.933 0.941 1"/></material>
+  <material name="metal"><color rgba="0.655 0.678 0.706 1"/></material>
+  <link name="base_link">
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/base_link_joint.stl"/></geometry>
+      <material name="joint"/>
+    </visual>
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/base_link_body.stl"/></geometry>
+      <material name="body"/>
+    </visual>
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/base_link_ring.stl"/></geometry>
+      <material name="ring"/>
+    </visual>
+    <collision>
+      <geometry><mesh filename="package://symphony5_sim/meshes/base_link.stl"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="-1.44097e-18 -2.99202e-18 0.0392062"/>
+      <mass value="4"/>
+      <inertia ixx="0.0100484" ixy="8.0054e-21" ixz="-3.70077e-19" iyy="0.0100484" iyz="-3.29128e-19" izz="0.0128243"/>
+    </inertial>
+  </link>
+  <link name="link1">
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link1_body.stl"/></geometry>
+      <material name="body"/>
+    </visual>
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link1_joint.stl"/></geometry>
+      <material name="joint"/>
+    </visual>
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link1_ring.stl"/></geometry>
+      <material name="ring"/>
+    </visual>
+    <collision>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link1.stl"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0.0110021 0 0.0716448"/>
+      <mass value="3.761"/>
+      <inertia ixx="0.00852842" ixy="-4.61506e-20" ixz="-1.46996e-05" iyy="0.0100553" iyz="-6.05559e-20" izz="0.00770341"/>
+    </inertial>
+  </link>
+  <link name="link2">
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link2_body.stl"/></geometry>
+      <material name="body"/>
+    </visual>
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link2_joint.stl"/></geometry>
+      <material name="joint"/>
+    </visual>
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link2_ring.stl"/></geometry>
+      <material name="ring"/>
+    </visual>
+    <collision>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link2.stl"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0.13898 -3.658e-14 0.213418"/>
+      <mass value="8.058"/>
+      <inertia ixx="0.264353" ixy="1.84326e-13" ixz="0.00381435" iyy="0.268442" iyz="-1.65409e-13" izz="0.0160959"/>
+    </inertial>
+  </link>
+  <link name="link3">
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link3_body.stl"/></geometry>
+      <material name="body"/>
+    </visual>
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link3_ring.stl"/></geometry>
+      <material name="ring"/>
+    </visual>
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link3_joint.stl"/></geometry>
+      <material name="joint"/>
+    </visual>
+    <collision>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link3.stl"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0.0134926 3.45885e-06 0.206483"/>
+      <mass value="2.846"/>
+      <inertia ixx="0.0654828" ixy="-3.087e-07" ixz="0.00457635" iyy="0.0665253" iyz="1.91036e-06" izz="0.00326225"/>
+    </inertial>
+  </link>
+  <link name="link4">
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link4_body.stl"/></geometry>
+      <material name="body"/>
+    </visual>
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link4_joint.stl"/></geometry>
+      <material name="joint"/>
+    </visual>
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link4_ring.stl"/></geometry>
+      <material name="ring"/>
+    </visual>
+    <collision>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link4.stl"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0.109823 2.83872e-13 -0.00134909"/>
+      <mass value="1.37"/>
+      <inertia ixx="0.00170126" ixy="-1.20528e-14" ixz="1.91793e-05" iyy="0.00195488" iyz="2.13642e-14" izz="0.00119773"/>
+    </inertial>
+  </link>
+  <link name="link5">
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link5_body.stl"/></geometry>
+      <material name="body"/>
+    </visual>
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link5_joint.stl"/></geometry>
+      <material name="joint"/>
+    </visual>
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link5_ring.stl"/></geometry>
+      <material name="ring"/>
+    </visual>
+    <collision>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link5.stl"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="-0.00515691 2.9746e-13 0.0937233"/>
+      <mass value="1.3"/>
+      <inertia ixx="0.000954823" ixy="2.30572e-14" ixz="3.93974e-05" iyy="0.001819" iyz="-6.7967e-15" izz="0.00173951"/>
+    </inertial>
+  </link>
+  <link name="link6">
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link6_tool.stl"/></geometry>
+      <material name="tool"/>
+    </visual>
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link6_metal.stl"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link6_joint.stl"/></geometry>
+      <material name="joint"/>
+    </visual>
+    <collision>
+      <geometry><mesh filename="package://symphony5_sim/meshes/link6.stl"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0.0803523 4.33237e-20 1.10479e-06"/>
+      <mass value="0.365"/>
+      <inertia ixx="0.000284694" ixy="-1.26977e-20" ixz="-1.33466e-08" iyy="0.000248157" iyz="-2.63535e-22" izz="0.000248147"/>
+    </inertial>
+  </link>
+  <joint name="joint1" type="revolute">
+    <parent link="base_link"/>
+    <child link="link1"/>
+    <origin xyz="0 0 0.095"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-6.28319" upper="6.28319" velocity="3.14159" effort="150"/>
+  </joint>
+  <joint name="joint2" type="revolute">
+    <parent link="link1"/>
+    <child link="link2"/>
+    <origin xyz="0 0 0.072"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-6.28319" upper="6.28319" velocity="3.14159" effort="150"/>
+  </joint>
+  <joint name="joint3" type="revolute">
+    <parent link="link2"/>
+    <child link="link3"/>
+    <origin xyz="0 0 0.425"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-2.79253" upper="2.79253" velocity="3.14159" effort="150"/>
+  </joint>
+  <joint name="joint4" type="revolute">
+    <parent link="link3"/>
+    <child link="link4"/>
+    <origin xyz="0 0 0.3923"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-6.28319" upper="6.28319" velocity="3.14159" effort="28"/>
+  </joint>
+  <joint name="joint5" type="revolute">
+    <parent link="link4"/>
+    <child link="link5"/>
+    <origin xyz="0.1202 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-6.28319" upper="6.28319" velocity="3.14159" effort="28"/>
+  </joint>
+  <joint name="joint6" type="revolute">
+    <parent link="link5"/>
+    <child link="link6"/>
+    <origin xyz="0 0 0.0996"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-6.28319" upper="6.28319" velocity="3.14159" effort="28"/>
+  </joint>
+  <link name="flange"/>
+  <joint name="flange_fixed" type="fixed">
+    <parent link="link6"/>
+    <child link="flange"/>
+    <origin xyz="0.1135 0 0"/>
+  </joint>
+  <link name="tcp"/>
+  <joint name="tcp_fixed" type="fixed">
+    <parent link="flange"/>
+    <child link="tcp"/>
+    <origin xyz="0.04 0 0"/>
+  </joint>
+</robot>

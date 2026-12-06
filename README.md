@@ -22,6 +22,7 @@ Quest에서는 기기 설정에서 손 추적이 켜져 있어야 합니다. 손
 | 3D와 VR | A-Frame 1.8.0, three.js r184(A-Frame 배포판 super-three), WebXR Device API와 Hand Input |
 | 불러오기 | importmap으로 CDN에서 불러옵니다. 설치나 빌드 과정이 없습니다 |
 | 배포 | GitHub Pages |
+| 시뮬레이터 | ROS 2 Jazzy(WSL2 Ubuntu 24.04), rosbridge, MuJoCo 4.1 |
 | 도구 | VS Code와 Live Server, Chrome 개발자 도구, Meta Quest Pro, Blender(로봇 모델) |
 
 ## PC에서 직접 실행
@@ -33,6 +34,16 @@ Quest에서는 기기 설정에서 손 추적이 켜져 있어야 합니다. 손
 
 Quest의 WebXR은 https에서만 열리므로 Quest에서는 데모 주소를 씁니다.
 
+## 시뮬레이터와 함께 실행
+
+Ubuntu(WSL2) 터미널에서 아래를 실행하면 rosbridge(ws://localhost:9090)와 MuJoCo 창이 켜집니다. 그다음 PC에서 위 방법으로 페이지를 엽니다.
+
+```bash
+ros2 launch symphony5_sim sim.launch.py
+```
+
+페이지의 로봇(IK 결과) 관절 각도가 MuJoCo로 가고, MuJoCo가 모터와 질량으로 실제로 움직인 자세가 반투명 주황 로봇으로 돌아옵니다. 시뮬레이터가 꺼져 있으면 반투명 로봇은 숨어 있고 나머지는 그대로 동작합니다. URDF는 `ros2 launch symphony5_sim display.launch.py`로 RViz에서 관절을 돌려 볼 수 있습니다.
+
 ## 폴더 구성
 
 ```
@@ -41,7 +52,8 @@ js/main.js               aframe과 컴포넌트를 불러오는 진입점
 js/components/           A-Frame 컴포넌트, 파일 하나에 컴포넌트 하나
 js/lib/                  컴포넌트가 쓰는 계산 함수(벡터, 좌표 변환, FK, 캡슐, 손가락 굽힘, 연립방정식)
 assets/models/           로봇과 그리퍼 모델(GLB)
-tools/                   모델을 다시 만드는 Python 스크립트(build_symphony5_drawing.py, build_gripper_2f85.py는 Blender에서 실행)
+tools/                   모델을 다시 만드는 Python 스크립트(build_symphony5_drawing.py, build_gripper_2f85.py는 Blender에서 실행, make_symphony5_urdf.py는 URDF 생성)
+sim/symphony5_sim/       ROS 2 패키지: URDF와 메시, MuJoCo 장면과 노드, launch 파일
 ```
 
 로봇은 심포니 5(푸른로보틱스) 6축 협동로봇의 공식 도면 치수로 Blender에서 만든 모델(`symphony-5-drawing.glb`)입니다. 관절 노드 joint1~joint6의 회전축은 차례로 y, x, x, x, y, x이고, 모든 관절각이 0이면 팔이 위로 곧게 서고 말단은 옆을 봅니다. 관절 범위는 도면대로 joint3 ±160°, 나머지 ±360°입니다.

@@ -20,3 +20,4 @@ import './components/hand-grip.js';
 import './components/grasp.js';
 import './components/gravity.js';
 import './components/fk-axes.js';
+import './components/sim-link.js';

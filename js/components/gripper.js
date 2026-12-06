@@ -171,6 +171,13 @@ AFRAME.registerComponent('gripper', {
     }
   },
 
+  // 바깥에서 너클 각도를 바로 정한다. 시뮬레이터 그리퍼 복사본(#sim-gripper)에 sim-link가 MuJoCo 각도를 넣을 때 쓴다(12/06).
+  // 목표도 같이 바꿔서 tick이 다른 각도로 움직이지 않고 열림, 닫힘 이벤트도 보내지 않는다
+  setAngleNow(angle) {
+    this.targetAngle = angle;
+    if (this.attached) this.setAngle(angle);
+  },
+
   setAngle(angle) {
     this.angle = angle;
     for (const finger of this.fingerParts) {

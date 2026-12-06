@@ -2,6 +2,7 @@
 # joint_states 토픽(시뮬레이터의 실제 관절 각도, 속도, 힘과 그리퍼 각도)을 보낸다.
 # 실행은 launch/sim.launch.py가 ~/sim_venv 파이썬으로 한다(mujoco가 그 가상환경에 있음).
 # 그리퍼는 이름 'gripper', 값은 너클 각도(rad, 0 열림 ~ 0.8 닫힘)로 주고받는다. 페이지 gripper 컴포넌트 각도와 같은 뜻이다.
+# 상자 위치와 방향은 cube_pose 토픽(geometry_msgs/PoseStamped, 로봇 받침 기준, z 위, m)으로 보낸다.
 import math
 import os
 import time
@@ -11,13 +12,14 @@ import mujoco.viewer
 import numpy as np
 import rclpy
 from ament_index_python.packages import get_package_share_directory
+from geometry_msgs.msg import PoseStamped
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
 
+from symphony5_sim.command import JointCommand
 from symphony5_sim.scene import (GRIPPER_ACTUATOR, GRIPPER_CLOSED_ANGLE, GRIPPER_CLOSED_CTRL, GRIPPER_JOINT, JOINT_NAMES,
                                  POSITION_GAIN, VELOCITY_GAIN, build_model, page_direction_to_sim, page_to_sim)
 
-MAX_JOINT_SPEED = math.radians(180)  # 관절 목표가 움직이는 최고 속도, 심포니 5 사양 rad/s
 STATE_RATE = 60                      # joint_states 보내는 횟수 Hz
 START_DEGREES = [-9, 18, 99, -27, -90, 0]  # 페이지 index.html의 시작 자세
 GRIPPER_NAME = 'gripper'
@@ -45,7 +47,7 @@ class MujocoNode(Node):
 
         start = np.radians(START_DEGREES)
         self.target = start.copy()   # 받은 관절 목표
-        self.command = start.copy()  # 최고 속도 안에서 목표를 따라가는 명령
+        self.joint_command = JointCommand(start)  # 최고 속도와 가속도 안에서 목표를 따라가는 명령(command.py)
         self.gripper_target = 0.0    # 받은 그리퍼 목표 각도
         self.data.qpos[self.arm_qpos] = start
         self.data.ctrl[self.arm_actuators] = start
@@ -53,9 +55,11 @@ class MujocoNode(Node):
 
         self.create_subscription(JointState, 'joint_targets', self.on_joint_targets, 10)
         self.state_publisher = self.create_publisher(JointState, 'joint_states', 10)
+        self.cube_publisher = self.create_publisher(PoseStamped, 'cube_pose', 10)
         self.get_logger().info('MuJoCo ready: joint_targets -> MuJoCo -> joint_states')
 
     def on_joint_targets(self, message):
+        arm_changed = False
         for name, position in zip(message.name, message.position):
             if name == GRIPPER_NAME:
                 self.gripper_target = min(max(position, 0.0), GRIPPER_CLOSED_ANGLE)
@@ -63,14 +67,13 @@ class MujocoNode(Node):
             i = self.joint_index.get(name)
             if i is not None:
                 self.target[i] = min(max(position, self.joint_range[i][0]), self.joint_range[i][1])
+                arm_changed = True
+        if arm_changed:
+            self.joint_command.set_target(self.target, self.data.time)
 
     def step(self):
-        timestep = self.model.opt.timestep
-        max_change = MAX_JOINT_SPEED * timestep
-        change = np.clip(self.target - self.command, -max_change, max_change)
-        self.command += change
-        command_velocity = change / timestep
-        self.data.ctrl[self.arm_actuators] = self.command + self.lead_time * command_velocity
+        command, velocity = self.joint_command.step(self.data.time, self.model.opt.timestep)
+        self.data.ctrl[self.arm_actuators] = command + self.lead_time * velocity
         # 그리퍼 모터는 0~255 입력. 물체에 닿으면 손가락이 거기서 멈추고 모터 힘으로 쥔다
         self.data.ctrl[self.gripper_actuator] = self.gripper_target / GRIPPER_CLOSED_ANGLE * GRIPPER_CLOSED_CTRL
         mujoco.mj_step(self.model, self.data)
@@ -84,6 +87,15 @@ class MujocoNode(Node):
         message.effort = (self.data.actuator_force[self.arm_actuators].tolist()
                           + [float(self.data.actuator_force[self.gripper_actuator])])
         self.state_publisher.publish(message)
+
+        cube = self.data.body('cube')
+        pose = PoseStamped()
+        pose.header.stamp = message.header.stamp
+        pose.header.frame_id = 'base_link'
+        pose.pose.position.x, pose.pose.position.y, pose.pose.position.z = (float(v) for v in cube.xpos)
+        orientation = pose.pose.orientation
+        orientation.w, orientation.x, orientation.y, orientation.z = (float(v) for v in cube.xquat)
+        self.cube_publisher.publish(pose)
 
 
 def main():

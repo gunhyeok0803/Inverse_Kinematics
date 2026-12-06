@@ -50,10 +50,15 @@
                #robot 안에 두면 이 모델의 model-loaded가 #robot까지 올라가 robot-mvp가 한 번 더 모델을 읽으므로 옆에 둔다 -->
           <a-entity id="gripper" gltf-model="./assets/models/gripper-2f85.glb" gripper="robot: #robot; right: #rightHand; mode: hold"></a-entity>
           <!-- 시뮬레이터 로봇(12/06). sim-link가 #robot의 관절 각도를 MuJoCo로 보내고 MuJoCo가 실제로 움직인 각도를 이 반투명 주황 로봇에 적용한다.
-               #gripper가 닫히는 중인지도 보내서 MuJoCo의 2F-85가 같이 여닫힌다(MuJoCo 창에서 보임, 이 로봇에는 그리퍼가 없음).
+               #gripper가 닫히는 중인지도 보내서 MuJoCo의 2F-85가 같이 여닫히고, MuJoCo 그리퍼 각도는 #sim-gripper에 적용한다.
+               MuJoCo 상자 위치와 방향(cube_pose 토픽)은 이 엔티티 안의 반투명 주황 상자로 그린다(12/06, 계획서 12/14 분량을 당김).
                두 로봇이 어긋난 만큼이 시뮬레이터가 따라오는 지연이다. 시뮬레이터가 켜져 있지 않으면 숨어 있다.
                #robot과 같은 자리, 같은 방향에 둔다. #robot 안에 두면 model-loaded가 #robot까지 올라가므로 옆에 둔다 -->
-          <a-entity id="sim-robot" gltf-model="./assets/models/symphony-5-drawing.glb" rotation="0 70 0" sim-link="robot: #robot; gripper: #gripper"></a-entity>
+          <a-entity id="sim-robot" gltf-model="./assets/models/symphony-5-drawing.glb" rotation="0 70 0"
+                    sim-link="robot: #robot; gripper: #gripper; simGripper: #sim-gripper"></a-entity>
+          <!-- 시뮬레이터 그리퍼(12/06). #gripper와 같은 모델을 #sim-robot의 joint6에 붙인다. 손에는 연결하지 않고
+               sim-link가 MuJoCo 그리퍼 각도를 넣는다. #sim-robot과 같이 숨고 반투명 주황이다 -->
+          <a-entity id="sim-gripper" gltf-model="./assets/models/gripper-2f85.glb" gripper="robot: #sim-robot"></a-entity>
         </a-entity>
       </a-entity>
 

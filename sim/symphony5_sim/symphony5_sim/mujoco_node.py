@@ -1,6 +1,7 @@
-# MuJoCo 노드: joint_targets 토픽(관절 목표)을 받아 MuJoCo 로봇을 움직이고
-# joint_states 토픽(시뮬레이터의 실제 관절 각도, 속도, 힘)을 보낸다.
+# MuJoCo 노드: joint_targets 토픽(관절 목표와 그리퍼 목표)을 받아 MuJoCo 로봇을 움직이고
+# joint_states 토픽(시뮬레이터의 실제 관절 각도, 속도, 힘과 그리퍼 각도)을 보낸다.
 # 실행은 launch/sim.launch.py가 ~/sim_venv 파이썬으로 한다(mujoco가 그 가상환경에 있음).
+# 그리퍼는 이름 'gripper', 값은 너클 각도(rad, 0 열림 ~ 0.8 닫힘)로 주고받는다. 페이지 gripper 컴포넌트 각도와 같은 뜻이다.
 import math
 import os
 import time
@@ -13,11 +14,15 @@ from ament_index_python.packages import get_package_share_directory
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
 
-from symphony5_sim.scene import JOINT_NAMES, POSITION_GAIN, VELOCITY_GAIN, build_model
+from symphony5_sim.scene import (GRIPPER_ACTUATOR, GRIPPER_CLOSED_ANGLE, GRIPPER_CLOSED_CTRL, GRIPPER_JOINT, JOINT_NAMES,
+                                 POSITION_GAIN, VELOCITY_GAIN, build_model, page_direction_to_sim, page_to_sim)
 
 MAX_JOINT_SPEED = math.radians(180)  # 관절 목표가 움직이는 최고 속도, 심포니 5 사양 rad/s
 STATE_RATE = 60                      # joint_states 보내는 횟수 Hz
 START_DEGREES = [-9, 18, 99, -27, -90, 0]  # 페이지 index.html의 시작 자세
+GRIPPER_NAME = 'gripper'
+PAGE_CAMERA = (0, 1.6, 0)            # 페이지 카메라 시작 위치(index.html), 30도 내려다봄(start-view)
+PAGE_CAMERA_PITCH = math.radians(-30)
 
 
 class MujocoNode(Node):
@@ -27,15 +32,23 @@ class MujocoNode(Node):
         self.model = build_model(urdf_path)
         self.data = mujoco.MjData(self.model)
         self.joint_index = {name: i for i, name in enumerate(JOINT_NAMES)}
-        self.joint_range = self.model.jnt_range[:6]
+        # 모터와 관절 값 자리는 이름으로 찾는다(그리퍼와 상자가 들어가서 순서를 가정하지 않음)
+        self.arm_actuators = [self.model.actuator(name).id for name in JOINT_NAMES]
+        self.arm_qpos = [self.model.joint(name).qposadr[0] for name in JOINT_NAMES]
+        self.arm_qvel = [self.model.joint(name).dofadr[0] for name in JOINT_NAMES]
+        self.joint_range = np.array([self.model.joint(name).range for name in JOINT_NAMES])
+        self.gripper_actuator = self.model.actuator(GRIPPER_ACTUATOR).id
+        self.gripper_qpos = self.model.joint(GRIPPER_JOINT).qposadr[0]
+        self.gripper_qvel = self.model.joint(GRIPPER_JOINT).dofadr[0]
         # 위치 모터의 브레이크(kv) 때문에 생기는 늦음을 없애려고 목표 속도 × kv / kp만큼 앞선 값을 넣는다
         self.lead_time = np.array([VELOCITY_GAIN[name] / POSITION_GAIN[name] for name in JOINT_NAMES])
 
         start = np.radians(START_DEGREES)
         self.target = start.copy()   # 받은 관절 목표
         self.command = start.copy()  # 최고 속도 안에서 목표를 따라가는 명령
-        self.data.qpos[:6] = start
-        self.data.ctrl[:6] = start
+        self.gripper_target = 0.0    # 받은 그리퍼 목표 각도
+        self.data.qpos[self.arm_qpos] = start
+        self.data.ctrl[self.arm_actuators] = start
         mujoco.mj_forward(self.model, self.data)
 
         self.create_subscription(JointState, 'joint_targets', self.on_joint_targets, 10)
@@ -44,6 +57,9 @@ class MujocoNode(Node):
 
     def on_joint_targets(self, message):
         for name, position in zip(message.name, message.position):
+            if name == GRIPPER_NAME:
+                self.gripper_target = min(max(position, 0.0), GRIPPER_CLOSED_ANGLE)
+                continue
             i = self.joint_index.get(name)
             if i is not None:
                 self.target[i] = min(max(position, self.joint_range[i][0]), self.joint_range[i][1])
@@ -54,16 +70,19 @@ class MujocoNode(Node):
         change = np.clip(self.target - self.command, -max_change, max_change)
         self.command += change
         command_velocity = change / timestep
-        self.data.ctrl[:6] = self.command + self.lead_time * command_velocity
+        self.data.ctrl[self.arm_actuators] = self.command + self.lead_time * command_velocity
+        # 그리퍼 모터는 0~255 입력. 물체에 닿으면 손가락이 거기서 멈추고 모터 힘으로 쥔다
+        self.data.ctrl[self.gripper_actuator] = self.gripper_target / GRIPPER_CLOSED_ANGLE * GRIPPER_CLOSED_CTRL
         mujoco.mj_step(self.model, self.data)
 
     def publish_state(self):
         message = JointState()
         message.header.stamp = self.get_clock().now().to_msg()
-        message.name = JOINT_NAMES
-        message.position = self.data.qpos[:6].tolist()
-        message.velocity = self.data.qvel[:6].tolist()
-        message.effort = self.data.actuator_force[:6].tolist()
+        message.name = JOINT_NAMES + [GRIPPER_NAME]
+        message.position = self.data.qpos[self.arm_qpos].tolist() + [float(self.data.qpos[self.gripper_qpos])]
+        message.velocity = self.data.qvel[self.arm_qvel].tolist() + [float(self.data.qvel[self.gripper_qvel])]
+        message.effort = (self.data.actuator_force[self.arm_actuators].tolist()
+                          + [float(self.data.actuator_force[self.gripper_actuator])])
         self.state_publisher.publish(message)
 
 
@@ -71,10 +90,14 @@ def main():
     rclpy.init()
     node = MujocoNode()
     with mujoco.viewer.launch_passive(node.model, node.data) as viewer:
-        viewer.cam.lookat[:] = [0.25, 0, 0.35]
-        viewer.cam.distance = 2.0
-        viewer.cam.azimuth = 135
-        viewer.cam.elevation = -20
+        # 페이지를 처음 열었을 때와 같은 자리, 같은 방향에서 본다(책상 윗면 높이를 바라봄)
+        forward = page_direction_to_sim((0, math.sin(PAGE_CAMERA_PITCH), -math.cos(PAGE_CAMERA_PITCH)))
+        eye = page_to_sim(PAGE_CAMERA)
+        distance = -eye[2] / forward[2]
+        viewer.cam.lookat[:] = [e + distance * f for e, f in zip(eye, forward)]
+        viewer.cam.distance = distance
+        viewer.cam.azimuth = math.degrees(math.atan2(forward[1], forward[0]))
+        viewer.cam.elevation = math.degrees(PAGE_CAMERA_PITCH)
         wall_start = time.monotonic()
         next_publish = 0.0
         while rclpy.ok() and viewer.is_running():

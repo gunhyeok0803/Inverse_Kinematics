@@ -42,7 +42,9 @@ Ubuntu(WSL2) 터미널에서 아래를 실행하면 rosbridge(ws://localhost:909
 ros2 launch symphony5_sim sim.launch.py
 ```
 
-페이지의 로봇(IK 결과) 관절 각도가 MuJoCo로 가고, MuJoCo가 모터와 질량으로 실제로 움직인 자세가 반투명 주황 로봇으로 돌아옵니다. 시뮬레이터가 꺼져 있으면 반투명 로봇은 숨어 있고 나머지는 그대로 동작합니다. URDF는 `ros2 launch symphony5_sim display.launch.py`로 RViz에서 관절을 돌려 볼 수 있습니다.
+페이지의 로봇(IK 결과) 관절 각도가 MuJoCo로 가고, MuJoCo가 모터와 질량으로 실제로 움직인 자세가 반투명 주황 로봇으로 돌아옵니다. 시뮬레이터가 꺼져 있으면 반투명 로봇은 숨어 있고 나머지는 그대로 동작합니다.
+
+MuJoCo 장면에는 페이지와 같은 자리, 같은 크기의 책상과 파란 상자(6 cm, 0.1 kg)가 있고 플랜지에 Robotiq 2F-85가 붙어 있습니다. 페이지에서 그리퍼를 닫으면(핀치, PC에서는 G 키) MuJoCo 그리퍼도 닫히고, 손가락이 상자에 닿으면 멈춰서 마찰로 상자를 듭니다. 상자는 시작 자세에서 손가락과 면이 나란하도록 61° 돌려 두었습니다. URDF는 `ros2 launch symphony5_sim display.launch.py`로 RViz에서 관절을 돌려 볼 수 있습니다.
 
 ## 폴더 구성
 
@@ -53,12 +55,12 @@ js/components/           A-Frame 컴포넌트, 파일 하나에 컴포넌트 하
 js/lib/                  컴포넌트가 쓰는 계산 함수(벡터, 좌표 변환, FK, 캡슐, 손가락 굽힘, 연립방정식)
 assets/models/           로봇과 그리퍼 모델(GLB)
 tools/                   모델을 다시 만드는 Python 스크립트(build_symphony5_drawing.py, build_gripper_2f85.py는 Blender에서 실행, make_symphony5_urdf.py는 URDF 생성)
-sim/symphony5_sim/       ROS 2 패키지: URDF와 메시, MuJoCo 장면과 노드, launch 파일
+sim/symphony5_sim/       ROS 2 패키지: URDF와 메시, MuJoCo 장면(책상, 상자, 2F-85)과 노드, launch 파일
 ```
 
 로봇은 심포니 5(푸른로보틱스) 6축 협동로봇의 공식 도면 치수로 Blender에서 만든 모델(`symphony-5-drawing.glb`)입니다. 관절 노드 joint1~joint6의 회전축은 차례로 y, x, x, x, y, x이고, 모든 관절각이 0이면 팔이 위로 곧게 서고 말단은 옆을 봅니다. 관절 범위는 도면대로 joint3 ±160°, 나머지 ±360°입니다.
 
-그리퍼는 연구실 그리퍼 사양을 받기 전까지 쓰는 Robotiq 2F-85 모델(`gripper-2f85.glb`)입니다. PickNik Robotics의 [ros2_robotiq_gripper](https://github.com/PickNikRobotics/ros2_robotiq_gripper) 메시와 관절 위치로 만들었고 UR 플랜지용 연결판(16.9 mm)이 함께 들어 있습니다. 벌림은 85 mm이고 그리퍼를 붙이면 말단 tcp는 다 닫혔을 때 두 손가락 끝 패드 사이 가운데가 되며 로봇 플랜지 면에서 161 mm 앞입니다. 메시의 저작권과 BSD-3-Clause 라이선스 문구는 `assets/models/LICENSE-robotiq-2f85.txt`에 있습니다.
+그리퍼는 연구실 그리퍼 사양을 받기 전까지 쓰는 Robotiq 2F-85 모델(`gripper-2f85.glb`)입니다. PickNik Robotics의 [ros2_robotiq_gripper](https://github.com/PickNikRobotics/ros2_robotiq_gripper) 메시와 관절 위치로 만들었고 UR 플랜지용 연결판(16.9 mm)이 함께 들어 있습니다. 벌림은 85 mm이고 그리퍼를 붙이면 말단 tcp는 다 닫혔을 때 두 손가락 끝 패드 사이 가운데가 되며 로봇 플랜지 면에서 161 mm 앞입니다. 메시의 저작권과 BSD-3-Clause 라이선스 문구는 `assets/models/LICENSE-robotiq-2f85.txt`에 있습니다. MuJoCo 쪽 그리퍼는 Google DeepMind [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/main/robotiq_2f85)의 2F-85 모델(`sim/symphony5_sim/models/robotiq_2f85`, BSD-2-Clause, 라이선스 문구는 같은 폴더의 LICENSE)이고, 말단이 페이지와 같은 자리(플랜지 면에서 161 mm)에 오도록 플랜지와 그리퍼 사이에 6 mm 연결판을 넣었습니다.
 
 | 컴포넌트 | 역할 |
 |---|---|
@@ -81,7 +83,7 @@ sim/symphony5_sim/       ROS 2 패키지: URDF와 메시, MuJoCo 장면과 노�
 | start-view | PC에서 처음 열 때 카메라가 내려다보는 각도를 정합니다 |
 | joint-axes | 로봇 관절마다 좌표축을 띄우고 말단 아래에 장면 좌표를 띄웁니다 |
 | fk-axes | 모델의 관절 각도로 FK(`js/lib/fk.js`)를 계산해 구한 말단 자리에 더 긴 좌표축을 띄웁니다. 모델 말단 좌표축과 겹치면 FK가 맞습니다 |
-| sim-link | 로봇 관절 각도를 rosbridge로 MuJoCo에 보내고 MuJoCo가 실제로 움직인 자세를 반투명 주황 로봇에 적용합니다. 시뮬레이터가 없으면 숨어 있습니다 |
+| sim-link | 로봇 관절 각도와 그리퍼 여닫기를 rosbridge로 MuJoCo에 보내고 MuJoCo가 실제로 움직인 자세를 반투명 주황 로봇에 적용합니다. 시뮬레이터가 없으면 숨어 있습니다 |
 | mouse-hand | PC에서 마우스와 G 키를 오른손의 세 손가락 쥐기와 핀치 이벤트로 바꿔 보냅니다. VR이거나 실제 손이 추적되면 꺼집니다 |
 | spin | 엔티티를 y축으로 돌립니다(확인용, 장면에서는 쓰지 않음) |
 

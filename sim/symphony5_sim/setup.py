@@ -13,6 +13,8 @@ setup(
         ('share/' + PACKAGE_NAME, ['package.xml']),
         ('share/' + PACKAGE_NAME + '/urdf', glob('urdf/*.urdf')),
         ('share/' + PACKAGE_NAME + '/meshes', glob('meshes/*.stl')),
+        ('share/' + PACKAGE_NAME + '/models/robotiq_2f85', glob('models/robotiq_2f85/*.xml') + ['models/robotiq_2f85/LICENSE']),
+        ('share/' + PACKAGE_NAME + '/models/robotiq_2f85/assets', glob('models/robotiq_2f85/assets/*.stl')),
         ('share/' + PACKAGE_NAME + '/launch', glob('launch/*.launch.py')),
         ('share/' + PACKAGE_NAME + '/rviz', glob('rviz/*.rviz')),
     ],

@@ -42,7 +42,7 @@ class MujocoNode(Node):
         self.gripper_actuator = self.model.actuator(GRIPPER_ACTUATOR).id
         self.gripper_qpos = self.model.joint(GRIPPER_JOINT).qposadr[0]
         self.gripper_qvel = self.model.joint(GRIPPER_JOINT).dofadr[0]
-        # 위치 모터의 브레이크(kv) 때문에 생기는 늦음을 없애려고 목표 속도 × kv / kp만큼 앞선 값을 넣는다
+        # 위치 모터의 kv 항 때문에 생기는 늦음을 없애려고 목표 속도 × kv / kp만큼 앞선 값을 넣는다
         self.lead_time = np.array([VELOCITY_GAIN[name] / POSITION_GAIN[name] for name in JOINT_NAMES])
 
         start = np.radians(START_DEGREES)

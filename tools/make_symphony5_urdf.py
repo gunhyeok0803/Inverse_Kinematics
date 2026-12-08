@@ -35,7 +35,10 @@ DEFAULT_LIMIT_DEGREES = 360
 MAX_VELOCITY = math.radians(180)  # rad/s
 MAX_EFFORT = {'joint1': 150, 'joint2': 150, 'joint3': 150, 'joint4': 28, 'joint5': 28, 'joint6': 28}  # N·m, UR5e
 FLANGE_FROM_JOINT6 = 0.1135  # joint6 기준 x, 플랜지 면
-TCP_FROM_FLANGE = 0.04       # 그리퍼 없을 때 말단(tcp)은 플랜지 4 cm 앞
+GLB_TCP_FROM_FLANGE = 0.04   # GLB의 tcp 노드는 그리퍼를 달기 전 말단이라 플랜지 4 cm 앞
+# 말단(tcp): 페이지 gripper.js와 fk.js처럼 2F-85의 다 닫힌 두 패드 사이 가운데.
+# 페이지 joint6 기준 0.27423 − 플랜지 0.1135 = 0.16073 m (12/08, RViz와 12/03 FK 말단을 맞춤)
+TCP_FROM_FLANGE = 0.16073
 COLORS = {'body': '#1E2023', 'joint': '#2A2D31', 'ring': '#C4C8CC', 'tool': '#ECEEF0', 'metal': '#A7ADB4'}
 
 COMPONENT_TYPE = {5126: np.float32, 5123: np.uint16, 5125: np.uint32, 5121: np.uint8}
@@ -167,7 +170,7 @@ def main():
     # 플랜지 면과 말단(tcp): 질량 없는 링크와 고정 관절
     tcp_node = node_by_name(gltf, 'tcp')
     tcp_from_joint6 = tcp_node['translation'][0]
-    assert abs(tcp_from_joint6 - (FLANGE_FROM_JOINT6 + TCP_FROM_FLANGE)) < 1e-4
+    assert abs(tcp_from_joint6 - (FLANGE_FROM_JOINT6 + GLB_TCP_FROM_FLANGE)) < 1e-4
     lines += ['  <link name="flange"/>',
               '  <joint name="flange_fixed" type="fixed">',
               '    <parent link="link6"/>',

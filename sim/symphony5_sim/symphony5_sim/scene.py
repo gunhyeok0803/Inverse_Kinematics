@@ -11,7 +11,7 @@ JOINT_NAMES = [f'joint{i}' for i in range(1, 7)]
 ARM_BODIES = ['link1', 'link2', 'link3', 'link4', 'link5', 'link6']
 
 # 위치 모터: 힘 = kp × (목표 각도 − 각도) − kv × 각속도, 힘 한계는 URDF effort
-# Menagerie UR5e 값(kp 2000, kv 400)은 브레이크가 커서 60 Hz로 오는 목표를 약 0.13~0.19초 늦게 따라왔다.
+# Menagerie UR5e 값(kp 2000, kv 400)은 kv가 커서 60 Hz로 오는 목표를 약 0.13~0.19초 늦게 따라왔다.
 # 12/06에 비교해서 아래 값으로 바꿈: 말단 0.7 m/s 흔들기에서 늦음 약 14 ms, 평균 차이 약 10 mm(앞선 값 포함)
 POSITION_GAIN = {'joint1': 5000, 'joint2': 5000, 'joint3': 5000, 'joint4': 1000, 'joint5': 1000, 'joint6': 1000}
 VELOCITY_GAIN = {'joint1': 140, 'joint2': 140, 'joint3': 140, 'joint4': 22, 'joint5': 22, 'joint6': 22}
@@ -113,7 +113,8 @@ def build_spec(urdf_path):
     add_gripper(spec, os.path.join(os.path.dirname(os.path.dirname(urdf_path)), GRIPPER_FILE))
     add_cube(spec)
 
-    # 말단(tcp) 주황 공, 페이지와 같은 색. URDF tcp(플랜지 + 0.04)를 그리퍼의 닫힌 패드 사이 가운데로 옮긴다
+    # 말단(tcp) 주황 공, 페이지와 같은 색. URDF tcp도 12/08부터 닫힌 패드 사이 가운데(플랜지 + 0.16073)지만
+    # 연결판 두께와 같은 값을 쓰도록 여기서 한 번 더 넣는다
     tcp = spec.body('tcp')
     tcp.pos = [TCP_FROM_FLANGE, 0, 0]
     tcp.add_site(name='tcp', type=mujoco.mjtGeom.mjGEOM_SPHERE, size=[0.012, 0, 0], rgba=[1, 0.55, 0.1, 1])

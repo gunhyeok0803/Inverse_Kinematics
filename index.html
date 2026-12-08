@@ -100,7 +100,7 @@
       <!-- 카메라 리그. 카메라와 양손을 함께 담는다.
            start-view는 PC에서 처음 열 때 책상을 30도 내려다보게 한다. VR에서는 머리 방향을 쓰므로 영향이 없다 -->
       <a-entity id="rig">
-        <a-entity camera position="0 1.6 0" look-controls wasd-controls start-view="pitch: -30"></a-entity>
+        <a-entity camera position="0 1.6 0" look-controls wasd-controls="acceleration: 20" start-view="pitch: -30"></a-entity>
         <!-- hand-grip은 중지, 약지, 새끼를 쥐었는지 보고 gripstarted, gripmoved, gripended를 보낸다. robot-mvp가 오른손 것만 받아 말단을 손목에 따라오게 한다.
              hand-tracking-controls의 오른손 핀치는 그리퍼를 여닫는다.
              왼손 hand-grip은 손 확인 판의 쥐기 표시에만 쓴다.

@@ -22,14 +22,14 @@ class JointCommand:
     def __init__(self, start):
         self.command = np.array(start, dtype=float)  # 모터에 넣는 관절 명령
         self.velocity = np.zeros_like(self.command)  # 명령 속도
-        self.previous = self.command.copy()          # 앞 목표(이어 주기 시작점)
+        self.previous = self.command.copy()          # 앞 목표(선형 보간 시작점)
         self.latest = self.command.copy()            # 마지막으로 받은 목표
         self.latest_time = 0.0
         self.interval = MAX_INTERVAL
 
     def set_target(self, target, time):
         """관절 목표를 받은 시각(시뮬레이터 시간)과 함께 넣는다."""
-        self.previous, _ = self.reference(time)  # 이어 주기가 덜 끝났으면 지금 기준 자리에서 다시 시작
+        self.previous, _ = self.reference(time)  # 선형 보간이 덜 끝났으면 지금 기준 자리에서 다시 시작
         self.latest = np.array(target, dtype=float)
         self.interval = min(max(time - self.latest_time, MIN_INTERVAL), MAX_INTERVAL)
         self.latest_time = time

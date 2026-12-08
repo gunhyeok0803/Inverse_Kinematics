@@ -216,6 +216,6 @@
   <joint name="tcp_fixed" type="fixed">
     <parent link="flange"/>
     <child link="tcp"/>
-    <origin xyz="0.04 0 0"/>
+    <origin xyz="0.16073 0 0"/>
   </joint>
 </robot>

@@ -10,7 +10,8 @@ import math
 
 import numpy as np
 
-MAX_JOINT_SPEED = math.radians(180)        # rad/s, 심포니 5 사양
+# 시뮬레이터 관절 기준 180°/s에 여유를 두고 명령 속도를 제한한다.
+MAX_JOINT_SPEED = math.radians(170)
 # rad/s². 심포니 5 값은 찾지 못해서 Franka Research 3가 공개한 관절 최대 가속도 10 rad/s²(573°/s²)를 쓴다(12/06 사용자 결정).
 # 정지에서 최고 속도까지 0.31초 걸린다. 심포니 5 값을 찾으면 바꾼다
 MAX_JOINT_ACCELERATION = math.radians(573)
@@ -19,13 +20,14 @@ MIN_INTERVAL, MAX_INTERVAL = 1 / 240, 0.05
 
 
 class JointCommand:
-    def __init__(self, start):
+    def __init__(self, start, speed_scale=1.0):
         self.command = np.array(start, dtype=float)  # 모터에 넣는 관절 명령
         self.velocity = np.zeros_like(self.command)  # 명령 속도
         self.previous = self.command.copy()          # 앞 목표(선형 보간 시작점)
         self.latest = self.command.copy()            # 마지막으로 받은 목표
         self.latest_time = 0.0
         self.interval = MAX_INTERVAL
+        self.speed_scale = speed_scale
 
     def set_target(self, target, time):
         """관절 목표를 받은 시각(시뮬레이터 시간)과 함께 넣는다."""
@@ -46,9 +48,11 @@ class JointCommand:
         reference, reference_velocity = self.reference(time)
         error = reference - self.command
         # 남은 각도를 가속도 제한으로 멈출 수 있는 속도(√(2 × 가속도 × 남은 각도))로 줄인다
-        wanted = reference_velocity + np.sign(error) * np.sqrt(2 * MAX_JOINT_ACCELERATION * np.abs(error))
-        wanted = np.clip(wanted, -MAX_JOINT_SPEED, MAX_JOINT_SPEED)
-        max_change = MAX_JOINT_ACCELERATION * timestep
+        acceleration = MAX_JOINT_ACCELERATION * self.speed_scale
+        speed_limit = MAX_JOINT_SPEED * self.speed_scale
+        wanted = reference_velocity + np.sign(error) * np.sqrt(2 * acceleration * np.abs(error))
+        wanted = np.clip(wanted, -speed_limit, speed_limit)
+        max_change = acceleration * timestep
         self.velocity = self.velocity + np.clip(wanted - self.velocity, -max_change, max_change)
         self.command = self.command + self.velocity * timestep
         return self.command, self.velocity

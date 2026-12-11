@@ -6,6 +6,7 @@
 import math
 import os
 import time
+from copy import copy
 
 import mujoco
 import mujoco.viewer
@@ -16,7 +17,8 @@ from geometry_msgs.msg import PoseStamped
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
 
-from symphony5_sim.command import JointCommand
+from symphony5_sim.command import JointCommand, MAX_JOINT_ACCELERATION, MAX_JOINT_SPEED
+from symphony5_sim.desk_clearance import DeskClearance
 from symphony5_sim.scene import (GRIPPER_ACTUATOR, GRIPPER_CLOSED_ANGLE, GRIPPER_CLOSED_CTRL, GRIPPER_JOINT, JOINT_NAMES,
                                  POSITION_GAIN, VELOCITY_GAIN, build_model, page_direction_to_sim, page_to_sim)
 
@@ -25,6 +27,7 @@ START_DEGREES = [-9, 18, 99, -27, -90, 0]  # 페이지 index.html의 시작 자�
 GRIPPER_NAME = 'gripper'
 PAGE_CAMERA = (0, 1.6, 0)            # 페이지 카메라 시작 위치(index.html), 30도 내려다봄(start-view)
 PAGE_CAMERA_PITCH = math.radians(-30)
+PATH_CHECK_TIMESTEP = 0.01  # 목표를 받았을 때 경로를 미리 확인하는 간격(s)
 
 
 class MujocoNode(Node):
@@ -39,6 +42,7 @@ class MujocoNode(Node):
         self.arm_qpos = [self.model.joint(name).qposadr[0] for name in JOINT_NAMES]
         self.arm_qvel = [self.model.joint(name).dofadr[0] for name in JOINT_NAMES]
         self.joint_range = np.array([self.model.joint(name).range for name in JOINT_NAMES])
+        self.desk_clearance = DeskClearance(self.model, self.arm_qpos)
         self.gripper_actuator = self.model.actuator(GRIPPER_ACTUATOR).id
         self.gripper_qpos = self.model.joint(GRIPPER_JOINT).qposadr[0]
         self.gripper_qvel = self.model.joint(GRIPPER_JOINT).dofadr[0]
@@ -59,6 +63,7 @@ class MujocoNode(Node):
         self.get_logger().info('MuJoCo ready: joint_targets -> MuJoCo -> joint_states')
 
     def on_joint_targets(self, message):
+        target = self.target.copy()
         arm_changed = False
         for name, position in zip(message.name, message.position):
             if name == GRIPPER_NAME:
@@ -66,14 +71,59 @@ class MujocoNode(Node):
                 continue
             i = self.joint_index.get(name)
             if i is not None:
-                self.target[i] = min(max(position, self.joint_range[i][0]), self.joint_range[i][1])
+                target[i] = min(max(position, self.joint_range[i][0]), self.joint_range[i][1])
                 arm_changed = True
-        if arm_changed:
-            self.joint_command.set_target(self.target, self.data.time)
+        safe_command = self.command_for_target(target) if arm_changed else None
+        if safe_command is not None:
+            self.target = target
+            self.joint_command = safe_command
+
+    def command_for_target(self, target):
+        if not self.desk_clearance.allows(self.data.qpos, target):
+            return None
+        command = copy(self.joint_command)
+        command.speed_scale = 1.0
+        command.set_target(target, self.data.time)
+        if self.allows_path(command, target):
+            return command
+        # 평소 경로가 책상에 닿으면 관절별 이동량에 비례해 함께 움직여 본다.
+        delta = np.abs(target - self.joint_command.command)
+        distance = np.max(delta)
+        if distance == 0:
+            return None
+        command = JointCommand(self.joint_command.command, speed_scale=delta / distance)
+        command.set_target(target, self.data.time)
+        if self.allows_path(command, target):
+            return command
+        return None
+
+    def allows_path(self, command, target):
+        # 관절마다 속도가 다를 수 있으므로 실제 명령과 같은 방식으로 경로를 미리 계산한다.
+        preview = copy(command)
+        travel = np.max(np.abs(target - preview.command))
+        seconds = travel / MAX_JOINT_SPEED + 2 * MAX_JOINT_SPEED / MAX_JOINT_ACCELERATION + preview.interval
+        speed_at_rest = MAX_JOINT_ACCELERATION * PATH_CHECK_TIMESTEP
+        for index in range(math.ceil(seconds / PATH_CHECK_TIMESTEP)):
+            command, velocity = preview.step(self.data.time + index * PATH_CHECK_TIMESTEP, PATH_CHECK_TIMESTEP)
+            if not self.desk_clearance.allows(self.data.qpos, command):
+                return False
+            if np.max(np.abs(velocity)) <= speed_at_rest and np.max(np.abs(command - target)) <= speed_at_rest * PATH_CHECK_TIMESTEP:
+                break
+        return True
 
     def step(self):
+        previous_command = self.joint_command.command
         command, velocity = self.joint_command.step(self.data.time, self.model.opt.timestep)
-        self.data.ctrl[self.arm_actuators] = command + self.lead_time * velocity
+        if not self.desk_clearance.allows(self.data.qpos, command):
+            # 이동 도중 책상에 닿을 자세면 직전 명령 위치에서 멈춘다.
+            self.joint_command.command = previous_command
+            self.joint_command.velocity.fill(0)
+            command = previous_command
+        motor_target = np.clip(command + self.lead_time * velocity, self.joint_range[:, 0], self.joint_range[:, 1])
+        if not self.desk_clearance.allows(self.data.qpos, motor_target):
+            # 각도 보정을 더했을 때만 책상에 닿으면 보정 없이 명령 위치를 쓴다.
+            motor_target = command
+        self.data.ctrl[self.arm_actuators] = motor_target
         # 그리퍼 모터는 0~255 입력. 물체에 닿으면 손가락이 거기서 멈추고 모터 힘으로 쥔다
         self.data.ctrl[self.gripper_actuator] = self.gripper_target / GRIPPER_CLOSED_ANGLE * GRIPPER_CLOSED_CTRL
         mujoco.mj_step(self.model, self.data)
